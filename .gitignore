@@ -9,6 +9,7 @@
 .cxx
 node_modules/
 dist/
+dist-demo/
 .env
 .env.local
 .env.*.local
@@ -37,3 +38,4 @@ reports/
 .env*
 !.env.example
 !.env.emulator
+!.env.demo

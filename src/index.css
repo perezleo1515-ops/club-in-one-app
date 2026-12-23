@@ -509,6 +509,20 @@ span.caddie-number {
   text-align: center;
 }
 
+/* Full width above the header, which then starts right below it instead of pulling up into the page padding. */
+.demo-banner {
+  margin: -16px -16px 0;
+  padding: 10px 16px;
+  background: var(--gold);
+  color: #1f2414;
+  text-align: center;
+  font-size: 0.95rem;
+}
+
+.demo-banner + header {
+  margin-top: 0;
+}
+
 button.primary:disabled {
   opacity: 0.6;
   cursor: wait;

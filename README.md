@@ -6,9 +6,9 @@ Club in One is a phone-friendly web app for a country club's members, caddies, a
 
 ## Try it
 
-The live app is at https://bcc-rating-system.web.app. It needs a Google account that the club has approved.
+Open the demo at https://club-in-one-demo.web.app. No account is needed: it opens as a test caddie master with made-up caddies, and everything you enter stays in your browser. Rate a caddie on the card, then open Leaderboard to see their points.
 
-To look around without an account, run it from the code (below) without Firebase settings. It opens signed in as a test caddie master, uses a made-up sample roster, and keeps everything in that browser.
+The club's real app is at https://bcc-rating-system.web.app and needs a Google account that the club has approved.
 
 ## Run it from the code
 
@@ -24,7 +24,7 @@ npm run dev
 
 Then open http://localhost:5173.
 
-To use a shared database, copy `.env.example` to `.env.local` and fill in your Firebase web app's settings (Firebase console → Project settings → Your apps). `.env.local` stays out of git. The rules in `firestore.rules` decide who can read and write what.
+Without Firebase settings, it runs like the demo. To use a shared database, copy `.env.example` to `.env.local` and fill in your Firebase web app's settings (Firebase console → Project settings → Your apps). `.env.local` stays out of git. The rules in `firestore.rules` decide who can read and write what.
 
 Tests:
 
@@ -46,6 +46,12 @@ To publish your own copy to Firebase Hosting:
 
 ```bash
 npm run build && npx firebase deploy
+```
+
+To publish the demo, which has its own settings in `.env.demo` and `firebase.demo.json`:
+
+```bash
+npm run build:demo && npx firebase deploy --config firebase.demo.json --only hosting
 ```
 
 A new club's first Club manager is set by hand: they sign in, then in the Firebase console you change their `role` in the `users` collection to `manager`. From then on, everyone else is approved in the app. Club details (name, colors, photos) live in `src/club.ts`.

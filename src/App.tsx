@@ -46,6 +46,7 @@ import { createLocalPayCardStore, type PayCardStore } from "./payCardStore";
 import { FIRST_SEASON, followFavorites, isThisSeason, type SeasonInfo } from "./season";
 import { createLocalOfficialStore, formatOfficial, type Official, type OfficialStore } from "./officials";
 import { ClubCrest } from "./ClubCrest";
+import { DemoBanner } from "./DemoBanner";
 import {
   accountFlagChanges,
   dutiesOf,
@@ -505,6 +506,7 @@ function Shell({ account, onSignOut, wide, nav, bell, todayLine, children }: She
   const caddie = account?.caddieNumber ? roster.find(account.caddieNumber) : undefined;
   return (
     <div className={wide ? "app wide" : "app"}>
+      <DemoBanner />
       <header>
         <div className="club-title">
           <ClubCrest club={CLUB} className="header-crest" />
