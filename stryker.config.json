@@ -1,0 +1,39 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "_comment": "Mutation check (PLAN.md, Validation plan): makes small deliberate mistakes in the rule code (points, weeks, promotions, the season, loops, requests, dinner, pay cards, the Halfway House, the scorecard and its games) and checks that a test notices each one. Run with `npm run test:mutation`; it takes several minutes.",
+  "testRunner": "vitest",
+  "mutate": [
+    "src/promotions.ts",
+    "src/ratings.ts",
+    "src/roster.ts",
+    "src/season.ts",
+    "src/loops.ts",
+    "src/requests.ts",
+    "src/dining.ts",
+    "src/payCards.ts",
+    "src/halfway.ts",
+    "src/scorecard.ts",
+    "src/matchPlay.ts",
+    "src/scotch.ts",
+    "src/skins.ts",
+    "src/stableford.ts",
+    "src/pace.ts",
+    "src/course.ts"
+  ],
+  "reporters": [
+    "html",
+    "clear-text",
+    "progress",
+    "json"
+  ],
+  "htmlReporter": {
+    "fileName": "reports/mutation/index.html"
+  },
+  "jsonReporter": {
+    "fileName": "reports/mutation/mutation.json"
+  },
+  "coverageAnalysis": "perTest",
+  "concurrency": 6,
+  "timeoutMS": 20000,
+  "tempDirName": ".stryker-tmp"
+}

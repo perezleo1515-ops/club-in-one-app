@@ -1,0 +1,1291 @@
+rules_version = '2';
+
+// Who can do what in the shared database. Everyone signs in with Google, and the caddie master approves each
+// account and gives it a role: member (golfer), caddie, rat (a college caddie, with no number and no ratings),
+// shack (the caddie shack screen), pro (the golf pro, who sets each day's official), halfway (halfway house staff),
+// dining (clubhouse staff, who run dinner reservations), or master.
+// - Members can add ratings under their own name, and read only ratings they wrote.
+// - Caddies, Rats, the shack screen, and the caddie master can read every rating. (The app shows each caddie only
+//   their own reviews; locking that down further would need a paid server.)
+// - Only the caddie master can change or delete a rating, and every change leaves a permanent history entry.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function myAccount() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(roles) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && myAccount().role in roles;
+    }
+
+    // Club staff do one or more duties (Leo, 2026-12-06): the halfway house, the clubhouse, the pool house, the pro
+    // shop, and the membership office. Accounts with an older one-job role (halfway, dining, proshop) have that one duty.
+    function hasDuty(duty) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && (myAccount().role == duty || (myAccount().role == 'staff' && duty in myAccount().get('duties', [])));
+    }
+
+    // The parts of a rating anyone filling in a card, or the caddie master editing one, can set.
+    function isValidContents(card) {
+      return card.caddieNumber is string
+        && card.caddieNumber.matches('^[HAB]-[0-9]{1,3}$')
+        && card.rating in ['Excellent', 'Good', 'Fair', 'Poor']
+        && card.improvements is list
+        && card.improvements.size() <= 12
+        // The "Caddy needs instruction in" boxes from the paper card.
+        && card.improvements.hasOnly(['Replacing divots', 'Raking traps', 'Locating ball', 'Taking flag',
+          'Cleaning ball', 'Cleaning clubs', 'Courtesy', 'Talking', 'Lagging', 'Swinging clubs', 'Appearance',
+          'Attentiveness'])
+        && card.golferName is string
+        && card.golferName.size() >= 1
+        && card.golferName.size() <= 80;
+    }
+
+    // True if the change history entry `changeId`, written in the same step, records this kind of change to this
+    // rating. This is how every edit, deletion, and paper card the caddie master enters is guaranteed a record.
+    function isRecordedChange(changeId, ratingId, kind) {
+      let path = /databases/$(database)/documents/ratingEdits/$(changeId);
+      return existsAfter(path)
+        && getAfter(path).data.ratingId == ratingId
+        && getAfter(path).data.kind == kind;
+    }
+
+    function isValidRating(card, ratingId) {
+      let fields = ['caddieNumber', 'rating', 'improvements', 'golferName', 'golferUid', 'submittedAt'];
+      return card.keys().hasOnly(fields.concat(['lastEditId']))
+        && card.keys().hasAll(fields)
+        && isValidContents(card)
+        && card.golferUid == request.auth.uid
+        && card.submittedAt == request.time
+        // Only a paper card the caddie master enters carries a change history entry.
+        && (!('lastEditId' in card) || (hasRole(['master']) && isRecordedChange(card.lastEditId, ratingId, 'added')));
+    }
+
+    match /ratings/{ratingId} {
+      allow read: if hasRole(['caddie', 'rat', 'shack', 'master'])
+        || (signedIn() && resource.data.golferUid == request.auth.uid);
+      // Members rate under their own account name. The caddie master may enter a paper card for any golfer.
+      allow create: if signedIn()
+        && isValidRating(request.resource.data, ratingId)
+        && (hasRole(['master'])
+          || (hasRole(['member']) && request.resource.data.golferName == myAccount().name));
+      // Only the caddie master edits or deletes a rating, never a deleted one, and always with a new history entry.
+      // Deleting only marks the rating deleted, so the record of what it said is kept.
+      allow update: if hasRole(['master'])
+        && resource.data.get('deleted', false) == false
+        && request.resource.data.lastEditId is string
+        && request.resource.data.lastEditId != resource.data.get('lastEditId', '')
+        && ((request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['caddieNumber', 'rating', 'improvements', 'golferName', 'edited', 'lastEditId'])
+            && request.resource.data.edited == true
+            && isValidContents(request.resource.data)
+            && isRecordedChange(request.resource.data.lastEditId, ratingId, 'edited'))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'lastEditId'])
+            && request.resource.data.deleted == true
+            && isRecordedChange(request.resource.data.lastEditId, ratingId, 'deleted')));
+      allow delete: if false;
+    }
+
+    // The caddie master's change history. Entries are written with the change and can never be altered or removed.
+    match /ratingEdits/{changeId} {
+      allow read: if hasRole(['master']);
+      allow create: if hasRole(['master'])
+        && request.resource.data.keys()
+          .hasOnly(['ratingId', 'kind', 'at', 'byUid', 'byName', 'reason', 'before', 'after'])
+        && request.resource.data.keys()
+          .hasAll(['ratingId', 'kind', 'at', 'byUid', 'byName', 'reason', 'before', 'after'])
+        && request.resource.data.ratingId is string
+        && request.resource.data.kind in ['added', 'edited', 'deleted']
+        && request.resource.data.at == request.time
+        && request.resource.data.byUid == request.auth.uid
+        && request.resource.data.byName == myAccount().name
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 1
+        && request.resource.data.reason.size() <= 300;
+      allow update, delete: if false;
+    }
+
+    // Which office looks after an account (Leo, 2026-12-06): the caddie master for caddies and Rats, the membership
+    // office for members, and the Club manager for everyone else who works at the club. A waiting or declined account
+    // goes by what it said at sign-up; accounts from before that question only saved a grade, which means a caddie.
+    function isCaddieSide(data) {
+      return data.role in ['caddie', 'rat', 'shack']
+        || (data.role in ['pending', 'declined']
+          && (data.get('signedUpAs', '') == 'caddie' || (!('signedUpAs' in data) && 'graduationYear' in data)));
+    }
+    function isMemberSide(data) {
+      return data.role == 'member'
+        || (data.role in ['pending', 'declined']
+          && (data.get('signedUpAs', '') == 'member' || (!('signedUpAs' in data) && !('graduationYear' in data))));
+    }
+    function isStaffSide(data) {
+      return data.role in ['staff', 'pro', 'master', 'manager', 'halfway', 'dining', 'proshop']
+        || (data.role in ['pending', 'declined'] && data.get('signedUpAs', '') == 'staff');
+    }
+
+    match /users/{uid} {
+      // Each office reads accounts to approve its own; the list holds names and emails, so nobody else does.
+      allow read: if (signedIn() && request.auth.uid == uid) || hasRole(['master', 'manager']) || hasDuty('membership');
+      // Anyone signing in for the first time creates their own account, always waiting for approval.
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'createdAt'])
+        && request.resource.data.role == 'pending'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt == request.time;
+      // While waiting for approval, a new account says whether they're a member or a caddie, and a caddie gives
+      // their year in school (as a high school graduation year). A returning caddie gives last summer's number, which
+      // the caddie master checks when approving.
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && resource.data.role == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['signedUpAs', 'graduationYear', 'returningCaddie', 'previousNumber'])
+        && request.resource.data.signedUpAs in ['member', 'caddie', 'staff']
+        && (!('returningCaddie' in request.resource.data) || request.resource.data.returningCaddie is bool)
+        && (!('previousNumber' in request.resource.data)
+          || (request.resource.data.previousNumber is string
+            && request.resource.data.previousNumber.matches('^[HAB]-[0-9]{1,3}$')))
+        && (!('graduationYear' in request.resource.data)
+          || (request.resource.data.graduationYear is int
+            && request.resource.data.graduationYear >= 2000
+            && request.resource.data.graduationYear <= 2100));
+      // Anyone can save their own favorite caddies (a short list of caddie numbers), and nothing else this way.
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['favorites', 'favoritesSeason'])
+        && request.resource.data.favorites is list
+        && request.resource.data.favorites.size() <= 200
+        && request.resource.data.get('favoritesSeason', 0) is int;
+      // A member saves their own locker number, where the pro shop delivers.
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && resource.data.role == 'member'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lockerNumber'])
+        && request.resource.data.lockerNumber is string
+        && request.resource.data.lockerNumber.matches('^[A-Za-z0-9-]{1,10}$');
+      // A declined account can ask again, which only puts it back in line for the caddie master.
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && resource.data.role == 'declined'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role == 'pending';
+      // The caddie master approves, declines, and changes caddies, Rats, and the shack screen, and their caddie links.
+      allow update: if hasRole(['master'])
+        && request.auth.uid != uid
+        && isCaddieSide(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'caddieNumber'])
+        && request.resource.data.role in ['caddie', 'rat', 'shack', 'declined']
+        && (!('caddieNumber' in request.resource.data)
+          || request.resource.data.caddieNumber.matches('^[HAB]-[0-9]{1,3}$'));
+      // The membership office approves and declines members.
+      allow update: if hasDuty('membership')
+        && request.auth.uid != uid
+        && isMemberSide(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role in ['member', 'declined'];
+      // The Club manager approves and declines club staff and sets their duties, and makes golf pros, caddie masters,
+      // other Club managers, and the shack screen. Never on their own account, so a club always keeps a manager.
+      allow update: if hasRole(['manager'])
+        && request.auth.uid != uid
+        && isStaffSide(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'duties'])
+        && request.resource.data.role in ['staff', 'pro', 'master', 'manager', 'shack', 'declined']
+        && (!('duties' in request.resource.data)
+          || (request.resource.data.duties is list
+            && request.resource.data.duties.size() <= 5
+            && request.resource.data.duties.hasOnly(['halfway', 'dining', 'pool', 'proshop', 'membership'])));
+      allow delete: if false;
+    }
+
+    // Rats' names only, for the roster: Rats approved through accounts (named by the account) and Rats the caddie
+    // master added. Caddies can't read the accounts above (they hold everyone's email). Members read it to request a
+    // Rat. `hasAccount` says the Rat can answer requests themselves.
+    match /rats/{uid} {
+      allow read: if hasRole(['member', 'caddie', 'rat', 'shack', 'master']);
+      allow create, update: if hasRole(['master'])
+        && request.resource.data.keys().hasOnly(['name', 'hasAccount'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.get('hasAccount', false) is bool;
+      allow delete: if hasRole(['master']);
+    }
+
+    // The roster: one document per caddie, named by their number. Every approved account reads it, since members
+    // rate caddies and caddies see the roster. Only the caddie master changes it. A number can only be used once a
+    // season, so removing a caddie marks them removed instead of deleting them. `hasAccount` says the caddie can
+    // answer requests themselves.
+    match /caddies/{caddieNumber} {
+      allow read: if hasRole(['member', 'caddie', 'rat', 'shack', 'pro', 'halfway', 'dining', 'proshop', 'staff', 'manager', 'master']);
+      allow create: if hasRole(['master'])
+        && caddieNumber.matches('^[HAB]-[0-9]{1,3}$')
+        && request.resource.data.keys().hasOnly(['name', 'graduationYear', 'secondYearB', 'addedAt', 'hasAccount'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
+        && (!('graduationYear' in request.resource.data) || request.resource.data.graduationYear is int)
+        && (!('secondYearB' in request.resource.data) || request.resource.data.secondYearB is bool)
+        && request.resource.data.get('hasAccount', false) is bool
+        && request.resource.data.addedAt == request.time;
+      // Rename, mark whether an account belongs to them, or remove (which can't be undone, so the number is never
+      // handed out twice).
+      allow update: if hasRole(['master'])
+        && resource.data.get('removed', false) == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'removed', 'hasAccount'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.get('removed', false) is bool
+        && request.resource.data.get('hasAccount', false) is bool;
+      // Ending the season rewrites the roster under next season's numbers, but only in the same step as the season
+      // moving on by one (see /seasonInfo below), so the roster can't be rewritten any other time.
+      allow create, update: if hasRole(['master'])
+        && caddieNumber.matches('^[HAB]-[0-9]{1,3}$')
+        && request.resource.data.keys().hasOnly(['name', 'graduationYear', 'secondYearB', 'addedAt', 'hasAccount',
+          'removed', 'retired', 'season'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.addedAt == request.time
+        && isEndingSeason(request.resource.data.get('season', -1));
+      allow delete: if false;
+    }
+
+    // The season: points count only ratings since it began. The caddie master ends a season in one step: the season
+    // number goes up by one, a record of how numbers changed (and a copy of the old roster) is saved under the new
+    // season's number, and the roster is rewritten. Every approved account reads them.
+    function currentSeasonNumber() {
+      let path = /databases/$(database)/documents/seasonInfo/current;
+      return exists(path) ? get(path).data.number : 0;
+    }
+
+    function isEndingSeason(number) {
+      return number == currentSeasonNumber() + 1
+        && getAfter(/databases/$(database)/documents/seasonInfo/current).data.number == number;
+    }
+
+    match /seasonInfo/{infoId} {
+      allow read: if hasRole(['member', 'caddie', 'rat', 'shack', 'pro', 'halfway', 'dining', 'proshop', 'staff', 'manager', 'master']);
+      allow write: if hasRole(['master'])
+        && infoId == 'current'
+        && request.resource.data.keys().hasOnly(['number', 'startedAt'])
+        && request.resource.data.number == currentSeasonNumber() + 1
+        && request.resource.data.startedAt == request.time
+        && existsAfter(/databases/$(database)/documents/seasons/$(string(request.resource.data.number)));
+    }
+
+    match /seasons/{seasonNumber} {
+      allow read: if hasRole(['member', 'caddie', 'rat', 'shack', 'pro', 'halfway', 'dining', 'proshop', 'staff', 'manager', 'master']);
+      allow create: if hasRole(['master'])
+        && request.resource.data.keys().hasOnly(['startedAt', 'endedByUid', 'renumbering', 'previousRoster'])
+        && request.resource.data.startedAt == request.time
+        && request.resource.data.endedByUid == request.auth.uid
+        && request.resource.data.renumbering is map
+        && request.resource.data.previousRoster is list
+        && isEndingSeason(int(seasonNumber));
+      allow update, delete: if false;
+    }
+
+    // Caddie requests. A member asks for a caddie (or a Rat) for a day and a suggested time. The caddie answers first;
+    // only after they accept can the caddie master approve or decline. Only caddies with an approved account can be
+    // requested, since they're the ones who answer. The member can cancel while it's waiting or confirmed.
+    // `unseenBy` lists who hasn't seen the latest change yet (the notification bell), and each side can only clear
+    // themselves from it. A confirmed caddie is booked for that day (see /bookings), and can't be requested again.
+    function isValidUnseen(list) {
+      return list is list && list.size() <= 3 && list.hasOnly(['member', 'caddie', 'master']);
+    }
+
+    function requestChanged(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys)
+        && isValidUnseen(request.resource.data.unseenBy);
+    }
+
+    // A status change must tell exactly the right people: those already waiting to see it, plus `parties`.
+    function tells(parties) {
+      return request.resource.data.unseenBy.toSet() == resource.data.unseenBy.toSet().union(parties.toSet());
+    }
+
+    // A request made this season: after a season ends, a number can belong to someone new, who mustn't answer the
+    // previous holder's requests.
+    function isThisSeasonsRequest() {
+      let season = /databases/$(database)/documents/seasonInfo/current;
+      return !exists(season) || resource.data.createdAt >= get(season).data.startedAt;
+    }
+
+    function isMyCaddieRequest() {
+      return ((hasRole(['caddie']) && resource.data.caddieKey == myAccount().caddieNumber)
+          || (hasRole(['rat']) && resource.data.get('ratId', '') == request.auth.uid))
+        && isThisSeasonsRequest();
+    }
+
+    function isMyMemberRequest() {
+      return hasRole(['member']) && resource.data.memberUid == request.auth.uid;
+    }
+
+    function clearsOnlyMe(party) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unseenBy'])
+        && request.resource.data.unseenBy == resource.data.unseenBy.removeAll([party]);
+    }
+
+    function bookingPath(caddieKey, date) {
+      return /databases/$(database)/documents/bookings/$(caddieKey + '_' + date);
+    }
+
+    // The roster entry a new request names: a numbered caddie, or a Rat.
+    function requestedCaddie(data) {
+      return 'ratId' in data
+        ? get(/databases/$(database)/documents/rats/$(data.ratId)).data
+        : get(/databases/$(database)/documents/caddies/$(data.caddieKey)).data;
+    }
+
+    function isValidNewRequest(data) {
+      let fields = ['memberUid', 'memberName', 'caddieKey', 'caddieName', 'date', 'time', 'status', 'unseenBy',
+        'createdAt'];
+      let isRat = 'ratId' in data;
+      return data.keys().hasOnly(fields.concat(['ratId']))
+        && data.keys().hasAll(fields)
+        && data.memberUid == request.auth.uid
+        && data.memberName == myAccount().name
+        && (isRat
+          ? (data.ratId is string
+            && data.caddieKey == 'rat:' + data.ratId
+            && exists(/databases/$(database)/documents/rats/$(data.ratId)))
+          : (data.caddieKey is string
+            && data.caddieKey.matches('^[HAB]-[0-9]{1,3}$')
+            && exists(/databases/$(database)/documents/caddies/$(data.caddieKey))
+            && requestedCaddie(data).get('removed', false) == false))
+        && data.caddieName == requestedCaddie(data).name
+        // Only a caddie with an account can answer, so only they can be requested.
+        && requestedCaddie(data).get('hasAccount', false) == true
+        && data.status == 'waitingForCaddie'
+        && data.date is string
+        && data.date.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && data.time is string
+        && data.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && data.unseenBy == []
+        && data.createdAt == request.time
+        // Nobody can request a caddie who's already booked that day.
+        && !exists(bookingPath(data.caddieKey, data.date));
+    }
+
+    // True if this request's caddie is booked that day, after this write, for a different request.
+    function isBookedByAnother(requestId) {
+      let path = bookingPath(resource.data.caddieKey, resource.data.date);
+      return existsAfter(path) && getAfter(path).data.requestId != requestId;
+    }
+
+    match /requests/{requestId} {
+      allow read: if hasRole(['master'])
+        || (hasRole(['caddie']) && resource.data.caddieKey == myAccount().caddieNumber)
+        || (hasRole(['rat']) && resource.data.get('ratId', '') == request.auth.uid)
+        || (hasRole(['member']) && resource.data.memberUid == request.auth.uid);
+      allow create: if hasRole(['member']) && isValidNewRequest(request.resource.data);
+      // The caddie accepts (it goes to the caddie master) or declines. They can't accept once they're booked that day.
+      allow update: if isMyCaddieRequest()
+        && resource.data.status == 'waitingForCaddie'
+        && ((requestChanged(['status', 'unseenBy'])
+            && request.resource.data.status == 'waitingForMaster'
+            && tells([])
+            && !exists(bookingPath(resource.data.caddieKey, resource.data.date)))
+          || (requestChanged(['status', 'unseenBy', 'declinedBy'])
+            && request.resource.data.status == 'declined'
+            && request.resource.data.declinedBy == 'caddie'
+            && tells(['member'])));
+      // The caddie master approves or declines, but only after the caddie has accepted. Approving books the caddie
+      // for that day, in the same step.
+      allow update: if hasRole(['master'])
+        && resource.data.status == 'waitingForMaster'
+        && ((requestChanged(['status', 'unseenBy'])
+            && request.resource.data.status == 'confirmed'
+            && !exists(bookingPath(resource.data.caddieKey, resource.data.date))
+            && existsAfter(bookingPath(resource.data.caddieKey, resource.data.date))
+            && getAfter(bookingPath(resource.data.caddieKey, resource.data.date)).data.requestId == requestId)
+          || (requestChanged(['status', 'unseenBy', 'declinedBy'])
+            && request.resource.data.status == 'declined'
+            && request.resource.data.declinedBy == 'master'))
+        && tells(['member', 'caddie']);
+      // When a caddie is booked, the caddie master's app declines their other waiting requests that day.
+      allow update: if hasRole(['master'])
+        && resource.data.status in ['waitingForCaddie', 'waitingForMaster']
+        && requestChanged(['status', 'unseenBy', 'declinedBy'])
+        && request.resource.data.status == 'declined'
+        && request.resource.data.declinedBy == 'booked'
+        && tells(['member'])
+        && isBookedByAnother(requestId);
+      // The member cancels their own request. Cancelling a confirmed one frees the caddie that day.
+      allow update: if isMyMemberRequest()
+        && resource.data.status in ['waitingForCaddie', 'waitingForMaster', 'confirmed']
+        && requestChanged(['status', 'unseenBy'])
+        && request.resource.data.status == 'cancelled'
+        // Once the caddie has said yes, the caddie and the caddie master are told.
+        && tells(resource.data.status == 'waitingForCaddie' ? [] : ['caddie', 'master'])
+        && (resource.data.status != 'confirmed'
+          || !existsAfter(bookingPath(resource.data.caddieKey, resource.data.date)));
+      // Each side marks the latest change as seen.
+      allow update: if (isMyMemberRequest() && clearsOnlyMe('member'))
+        || (isMyCaddieRequest() && clearsOnlyMe('caddie'))
+        || (hasRole(['master']) && clearsOnlyMe('master'));
+      allow delete: if false;
+    }
+
+    // Which caddies are booked on which days: one document per caddie and day ("B-38_2026-06-01"), holding only the
+    // confirmed request's id, so members can see a caddie is taken without seeing who took them.
+    function bookedRequest(requestId) {
+      return /databases/$(database)/documents/requests/$(requestId);
+    }
+
+    match /bookings/{bookingId} {
+      allow read: if hasRole(['member', 'caddie', 'rat', 'shack', 'master']);
+      // Written by the caddie master in the same step as the confirmation.
+      allow create: if hasRole(['master'])
+        && request.resource.data.keys().hasOnly(['requestId'])
+        && request.resource.data.requestId is string
+        && getAfter(bookedRequest(request.resource.data.requestId)).data.status == 'confirmed'
+        && bookingId == getAfter(bookedRequest(request.resource.data.requestId)).data.caddieKey + '_'
+          + getAfter(bookedRequest(request.resource.data.requestId)).data.date;
+      // Removed by the member in the same step as cancelling their confirmed request.
+      allow delete: if hasRole(['member'])
+        && get(bookedRequest(resource.data.requestId)).data.memberUid == request.auth.uid
+        && getAfter(bookedRequest(resource.data.requestId)).data.status == 'cancelled';
+      allow update: if false;
+    }
+
+    // Each day's official: which two nines are played, in order. Everyone with an account sees it; only the golf pro
+    // sets it (for any day: the app offers today and up to two weeks ahead), and every change records who and when.
+    match /officials/{date} {
+      allow read: if hasRole(['member', 'caddie', 'rat', 'shack', 'pro', 'halfway', 'dining', 'proshop', 'staff', 'manager', 'master']);
+      allow create, update: if hasRole(['pro'])
+        && date.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && request.resource.data.keys().hasOnly(['first', 'second', 'setByUid', 'setByName', 'setAt'])
+        && request.resource.data.keys().hasAll(['first', 'second', 'setByUid', 'setByName', 'setAt'])
+        && request.resource.data.first in ['Red', 'White', 'Blue']
+        && request.resource.data.second in ['Red', 'White', 'Blue']
+        && request.resource.data.first != request.resource.data.second
+        && request.resource.data.setByUid == request.auth.uid
+        && request.resource.data.setByName == myAccount().name
+        && request.resource.data.setAt == request.time;
+      allow delete: if false;
+    }
+
+    // How to play each hole, one record per hole ("Red-4"). Everyone with an account reads them; only the golf pro
+    // writes them, under their own name. An empty description clears one, so records are never deleted.
+    match /holeNotes/{holeId} {
+      allow read: if hasRole(['member', 'caddie', 'rat', 'shack', 'pro', 'halfway', 'dining', 'proshop', 'staff', 'manager', 'master']);
+      allow create, update: if hasRole(['pro'])
+        && holeId.matches('^(Red|White|Blue)-[1-9]$')
+        && request.resource.data.keys().hasOnly(['description', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['description', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 1000
+        && request.resource.data.updatedByUid == request.auth.uid
+        && request.resource.data.updatedByName == myAccount().name
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Members' finished rounds from the scorecard. Each member saves and reads only their own. Saving the same round
+    // again (after a dead zone) writes the same record, so it's allowed as long as it stays theirs.
+    // A match (optional). One-on-one: which player the member plays, and both handicaps. Best ball (a foursome only):
+    // the member's partner, and every player's handicap. Handicaps run from +10 (kept as -10) to 54.
+    function isHandicap(value) {
+      return value is int && value >= -10 && value <= 54;
+    }
+    // A Nassau (front 9, back 9, and overall) needs 18 holes.
+    function isValidNassau(data) {
+      return !('nassau' in data.match) || (data.match.nassau == true && data.nines.size() == 2);
+    }
+    function isValidMatch(data) {
+      return !('match' in data) || (isValidNassau(data) && isValidMatchSides(data));
+    }
+    function isValidMatchSides(data) {
+      return false
+        || ('opponent' in data.match
+          && data.match.keys().hasOnly(['opponent', 'handicaps', 'nassau'])
+          && data.match.opponent is int
+          && data.match.opponent >= 1
+          && data.match.opponent < data.players.size()
+          && data.match.handicaps is list
+          && data.match.handicaps.size() == 2
+          && isHandicap(data.match.handicaps[0])
+          && isHandicap(data.match.handicaps[1]))
+        || ('partner' in data.match
+          && data.match.keys().hasOnly(['partner', 'handicaps', 'nassau'])
+          && data.players.size() == 4
+          && data.match.partner is int
+          && data.match.partner >= 1
+          && data.match.partner <= 3
+          && data.match.handicaps is list
+          && data.match.handicaps.size() == 4
+          && isHandicap(data.match.handicaps[0])
+          && isHandicap(data.match.handicaps[1])
+          && isHandicap(data.match.handicaps[2])
+          && isHandicap(data.match.handicaps[3]));
+    }
+
+    // 5-point Scotch (optional, a foursome only, never with a match): the member's partner, and per hole who was
+    // closest to the pin and whether it was pressed. The app checks each hole's entry; the rule checks the shape.
+    function isValidScotch(data) {
+      return !('scotch' in data)
+        || (!('match' in data)
+          && data.players.size() == 4
+          && data.scotch.keys().hasOnly(['partner', 'closest', 'presses'])
+          && data.scotch.keys().hasAll(['partner', 'closest', 'presses'])
+          && data.scotch.partner is int
+          && data.scotch.partner >= 1
+          && data.scotch.partner <= 3
+          && data.scotch.closest is list
+          && data.scotch.closest.size() <= 18
+          && data.scotch.presses is list
+          && data.scotch.presses.size() <= 18);
+    }
+
+    // Skins (optional): everyone in the group plays.
+    function isValidSkins(data) {
+      return !('skins' in data) || (data.skins == true && data.players.size() >= 2);
+    }
+
+    // Stableford (optional): everyone plays, with one handicap per player.
+    function isValidStableford(data) {
+      return !('stableford' in data)
+        || (data.stableford.keys().hasOnly(['handicaps'])
+          && data.stableford.handicaps is list
+          && data.stableford.handicaps.size() == data.players.size()
+          && isHandicap(data.stableford.handicaps[0])
+          && (data.players.size() < 2 || isHandicap(data.stableford.handicaps[1]))
+          && (data.players.size() < 3 || isHandicap(data.stableford.handicaps[2]))
+          && (data.players.size() < 4 || isHandicap(data.stableford.handicaps[3])));
+    }
+
+    // A round has one game at most.
+    function hasOneGameAtMost(data) {
+      return (('match' in data) ? 1 : 0) + (('scotch' in data) ? 1 : 0) + (('skins' in data) ? 1 : 0)
+        + (('stableford' in data) ? 1 : 0) <= 1;
+    }
+
+    function isValidRound(data) {
+      return data.keys().hasOnly(['memberUid', 'date', 'nines', 'players', 'startedAt', 'finishedAt', 'match',
+          'scotch', 'skins', 'stableford'])
+        && data.keys().hasAll(['memberUid', 'date', 'nines', 'players', 'startedAt', 'finishedAt'])
+        && data.memberUid == request.auth.uid
+        && data.date is string
+        && data.date.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && data.nines is list
+        && data.nines.size() >= 1
+        && data.nines.size() <= 2
+        && data.nines.hasOnly(['Red', 'White', 'Blue'])
+        && data.players is list
+        && data.players.size() >= 1
+        && data.players.size() <= 4
+        && data.startedAt is string
+        && data.finishedAt is string
+        && isValidMatch(data)
+        && isValidScotch(data)
+        && isValidSkins(data)
+        && isValidStableford(data)
+        && hasOneGameAtMost(data);
+    }
+
+    match /rounds/{roundId} {
+      allow read: if hasRole(['member']) && resource.data.memberUid == request.auth.uid;
+      allow create: if hasRole(['member']) && isValidRound(request.resource.data);
+      allow update: if hasRole(['member'])
+        && resource.data.memberUid == request.auth.uid
+        && isValidRound(request.resource.data);
+      allow delete: if false;
+    }
+
+    // The halfway house. Members read the menu and order, charged to their club account; halfway house staff keep the
+    // menu up to date and see today's orders. Prices are in cents. Each item is in a category; items added before
+    // categories have none, and the app shows them under Food.
+    function isValidMenuItem(data) {
+      return data.keys().hasOnly(['name', 'price', 'available', 'category', 'picture', 'options', 'maxExtra'])
+        // A drawn picture's name, and choices like the burger's cheese and toppings. The app checks each choice; the
+        // rules keep the most the choices can add, to check an order's price.
+        && (!('picture' in data) || (data.picture is string && data.picture.size() <= 30))
+        && (!('options' in data) || (data.options is list && data.options.size() <= 4))
+        && (!('maxExtra' in data) || (data.maxExtra is int && data.maxExtra >= 0 && data.maxExtra <= 10000))
+        && (!('category' in data)
+          || data.category in ['breakfast', 'food', 'snacks', 'sweets', 'drinks', 'alcohol', 'cigars', 'essentials'])
+        && data.keys().hasAll(['name', 'price', 'available'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 60
+        && data.price is int
+        && data.price >= 0
+        && data.price <= 100000
+        && data.available is bool;
+    }
+
+    // Each line of an order is an item on the menu, at its menu name and price (plus what its choices add, up to the
+    // item's maxExtra; the app works out the exact amount), in a sensible quantity. A line for the
+    // member's caddie needs a caddie on the order, and can't be alcohol or cigars, since most caddies are in high
+    // school. (Rules can't loop, so each of the up to 6 lines is checked in turn. More lines go over Firestore's limit of
+    // 1,000 steps per check once a caddie is on the order.)
+    function isMenuLine(line, hasCaddie) {
+      // Looked up once and reused, to stay within Firestore's limit on how much one check may evaluate. An item that
+      // isn't on the menu fails the lookup, which refuses the order.
+      let menuItem = get(/databases/$(database)/documents/halfwayMenu/$(line.itemId)).data;
+      let forCaddie = line.get('forCaddie', false);
+      return line.keys().hasOnly(['itemId', 'name', 'price', 'quantity', 'forCaddie', 'choices'])
+        && line.get('choices', []) is list
+        && line.get('choices', []).size() <= 12
+        && line.quantity is int
+        && line.quantity >= 1
+        && line.quantity <= 10
+        && menuItem.available == true
+        && menuItem.name == line.name
+        && line.price is int
+        && line.price >= menuItem.price
+        && line.price <= menuItem.price + menuItem.get('maxExtra', 0)
+        && (forCaddie == false
+          || (forCaddie == true && hasCaddie && !(menuItem.get('category', 'food') in ['alcohol', 'cigars'])));
+    }
+
+    function linesMatchMenu(lines, hasCaddie) {
+      return isMenuLine(lines[0], hasCaddie)
+        && (lines.size() < 2 || isMenuLine(lines[1], hasCaddie))
+        && (lines.size() < 3 || isMenuLine(lines[2], hasCaddie))
+        && (lines.size() < 4 || isMenuLine(lines[3], hasCaddie))
+        && (lines.size() < 5 || isMenuLine(lines[4], hasCaddie))
+        && (lines.size() < 6 || isMenuLine(lines[5], hasCaddie));
+    }
+
+    // Who gets the caddie window's items: nobody (""), or a caddie on the roster or a Rat, by name.
+    function isValidOrderCaddie(data) {
+      return data.get('caddieKey', '') is string
+        && data.get('caddieName', '') is string
+        && data.get('caddieName', '').size() <= 80
+        && (data.get('caddieKey', '') == ''
+          ? data.get('caddieName', '') == ''
+          : data.caddieName.size() >= 1 && isOrderCaddie(data.caddieKey));
+    }
+
+    // Like isPayableCaddie, but with one lookup instead of two, since an order already looks up each menu item and
+    // Firestore limits how many lookups one check may make. A caddie who isn't on the roster fails the lookup.
+    function isOrderCaddie(caddieKey) {
+      return caddieKey.matches('^[HAB]-[0-9]{1,3}$')
+        ? get(/databases/$(database)/documents/caddies/$(caddieKey)).data.get('removed', false) == false
+        : caddieKey.matches('^rat:.+') && exists(/databases/$(database)/documents/rats/$(caddieKey.split(':')[1]));
+    }
+
+    // A record that the starting menu was loaded, created in the same save as the items, once ever: a second staff
+    // phone trying at the same moment is refused, so nothing loads twice, and it never reloads after staff clear items.
+    match /halfwaySettings/{settingsId} {
+      allow read: if hasDuty('halfway');
+      allow create: if hasDuty('halfway')
+        && settingsId == 'menu'
+        && request.resource.data.keys().hasOnly(['startingMenuLoaded', 'loadedAt'])
+        && request.resource.data.startingMenuLoaded == true
+        && request.resource.data.loadedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /halfwayMenu/{itemId} {
+      allow read: if (hasRole(['member']) || hasDuty('halfway'));
+      allow create, update: if hasDuty('halfway') && isValidMenuItem(request.resource.data);
+      allow delete: if hasDuty('halfway');
+    }
+
+    match /halfwayOrders/{orderId} {
+      allow read: if hasDuty('halfway')
+        || (hasRole(['member']) && resource.data.memberUid == request.auth.uid)
+        || (hasRole(['caddie']) && resource.data.get('caddieKey', '') == myAccount().caddieNumber)
+        || (hasRole(['rat']) && resource.data.get('caddieKey', '') == 'rat:' + request.auth.uid);
+      // A member orders under their own name; every order starts as placed.
+      allow create: if hasRole(['member'])
+        && request.resource.data.keys()
+          .hasOnly(['memberUid', 'memberName', 'date', 'lines', 'turnAfter', 'note', 'caddieKey', 'caddieName', 'status',
+            'readySeen', 'createdAt'])
+        && request.resource.data.keys()
+          .hasAll(['memberUid', 'memberName', 'date', 'lines', 'turnAfter', 'note', 'status', 'readySeen', 'createdAt'])
+        && request.resource.data.memberUid == request.auth.uid
+        && request.resource.data.memberName == myAccount().name
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && request.resource.data.lines is list
+        && request.resource.data.lines.size() >= 1
+        && request.resource.data.lines.size() <= 6
+        && isValidOrderCaddie(request.resource.data)
+        && linesMatchMenu(request.resource.data.lines, request.resource.data.get('caddieKey', '') != '')
+        && request.resource.data.turnAfter in ['', 'Red', 'White', 'Blue']
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 100
+        && request.resource.data.status == 'placed'
+        && request.resource.data.readySeen == false
+        && request.resource.data.createdAt == request.time;
+      // Staff move an order along: placed to ready (the member hasn't seen it yet), then ready to picked up.
+      allow update: if hasDuty('halfway')
+        && ((resource.data.status == 'placed'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'readySeen'])
+            && request.resource.data.status == 'ready'
+            && request.resource.data.readySeen == false)
+          || (resource.data.status == 'ready'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+            && request.resource.data.status == 'pickedUp'));
+      // A member cancels their own order before it's ready, or marks that they've seen it's ready.
+      allow update: if hasRole(['member'])
+        && resource.data.memberUid == request.auth.uid
+        && ((resource.data.status == 'placed'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+            && request.resource.data.status == 'cancelled')
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readySeen'])
+            && request.resource.data.readySeen == true));
+      allow delete: if false;
+    }
+
+    // Storefronts (Leo, 2026-12-06): the pro shop, the pool house, and the clubhouse's dinner menu share these checks.
+    // Members read each one and, where it takes orders, order charged to their club account; the staff who run it
+    // keep its sections and items up to date and move orders along. Prices are in cents.
+    function isValidShopCategory(data) {
+      return data.keys().hasOnly(['name', 'position', 'picture'])
+        && data.keys().hasAll(['name', 'position', 'picture'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 40
+        && data.position is int
+        && data.picture is string
+        && data.picture.size() <= 30;
+    }
+
+    function isValidShopItem(data) {
+      return data.keys().hasOnly(['name', 'price', 'categoryId', 'picture', 'options', 'maxExtra', 'soldOut', 'available'])
+        && data.keys().hasAll(['name', 'price', 'categoryId', 'available'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 60
+        && data.price is int
+        && data.price >= 0
+        && data.price <= 1000000
+        && data.categoryId is string
+        && data.categoryId.size() <= 40
+        && (!('picture' in data) || (data.picture is string && data.picture.size() <= 30))
+        && (!('options' in data) || (data.options is list && data.options.size() <= 4))
+        && (!('maxExtra' in data) || (data.maxExtra is int && data.maxExtra >= 0 && data.maxExtra <= 100000))
+        && (!('soldOut' in data) || (data.soldOut is list && data.soldOut.size() <= 40))
+        && data.available is bool;
+    }
+
+    // Each line is an item in the storefront's `items` collection, at its name and price (plus what its choices add,
+    // up to the item's maxExtra), with no choice that's sold out.
+    function isShopLine(line, items) {
+      let item = get(/databases/$(database)/documents/$(items)/$(line.itemId)).data;
+      return line.keys().hasOnly(['itemId', 'name', 'price', 'quantity', 'choices'])
+        && line.quantity is int
+        && line.quantity >= 1
+        && line.quantity <= 10
+        && line.get('choices', []) is list
+        && line.get('choices', []).size() <= 12
+        && !line.get('choices', []).hasAny(item.get('soldOut', []))
+        && item.available == true
+        && item.name == line.name
+        && line.price is int
+        && line.price >= item.price
+        && line.price <= item.price + item.get('maxExtra', 0);
+    }
+
+    function shopLinesMatch(lines, items) {
+      return isShopLine(lines[0], items)
+        && (lines.size() < 2 || isShopLine(lines[1], items))
+        && (lines.size() < 3 || isShopLine(lines[2], items))
+        && (lines.size() < 4 || isShopLine(lines[3], items))
+        && (lines.size() < 5 || isShopLine(lines[4], items))
+        && (lines.size() < 6 || isShopLine(lines[5], items));
+    }
+
+    // A record that the starting sections were set up, made once by the storefront's staff, in the same save as the
+    // sections.
+    function isSetUpRecord(settingsId, duty) {
+      return hasDuty(duty)
+        && settingsId == 'setup'
+        && request.resource.data.keys().hasOnly(['categoriesSetUp', 'setUpAt'])
+        && request.resource.data.categoriesSetUp == true
+        && request.resource.data.setUpAt == request.time;
+    }
+
+    // A member orders under their own name, picked up (or, where `lockers` allows, delivered to a locker); every order
+    // starts as placed.
+    function isNewShopOrder(data, items, lockers) {
+      return hasRole(['member'])
+        && data.keys()
+          .hasOnly(['memberUid', 'memberName', 'date', 'lines', 'delivery', 'locker', 'note', 'status', 'readySeen',
+            'createdAt'])
+        && data.keys()
+          .hasAll(['memberUid', 'memberName', 'date', 'lines', 'delivery', 'locker', 'note', 'status', 'readySeen',
+            'createdAt'])
+        && data.memberUid == request.auth.uid
+        && data.memberName == myAccount().name
+        && data.date is string
+        && data.date.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && (data.delivery == 'pickup' && data.locker == ''
+          || lockers
+            && data.delivery == 'locker'
+            && data.locker is string
+            && data.locker.matches('^[A-Za-z0-9-]{1,10}$'))
+        && data.note is string
+        && data.note.size() <= 100
+        && data.lines is list
+        && data.lines.size() >= 1
+        && data.lines.size() <= 6
+        && shopLinesMatch(data.lines, items)
+        && data.status == 'placed'
+        && data.readySeen == false
+        && data.createdAt == request.time;
+    }
+
+    // Staff move an order along: a pickup order goes placed, ready, picked up; a locker order goes placed, delivered.
+    function isStaffOrderStep(duty) {
+      return hasDuty(duty)
+        && ((resource.data.status == 'placed'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'readySeen'])
+            && request.resource.data.readySeen == false
+            && request.resource.data.status == (resource.data.delivery == 'locker' ? 'delivered' : 'ready'))
+          || (resource.data.status == 'ready'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+            && request.resource.data.status == 'pickedUp'));
+    }
+
+    // A member cancels their own order before staff act on it, or marks that they've seen it's ready or delivered.
+    function isMemberOrderStep() {
+      return hasRole(['member'])
+        && resource.data.memberUid == request.auth.uid
+        && ((resource.data.status == 'placed'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+            && request.resource.data.status == 'cancelled')
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readySeen'])
+            && request.resource.data.readySeen == true));
+    }
+
+    // The pro shop (Leo, 2026-12-06): merchandise, picked up or delivered to a member's locker.
+    match /shopSettings/{settingsId} {
+      allow read: if hasDuty('proshop');
+      allow create: if isSetUpRecord(settingsId, 'proshop');
+      allow update, delete: if false;
+    }
+
+    match /shopCategories/{categoryId} {
+      allow read: if (hasRole(['member']) || hasDuty('proshop'));
+      allow create, update: if hasDuty('proshop') && isValidShopCategory(request.resource.data);
+      allow delete: if hasDuty('proshop');
+    }
+
+    match /shopItems/{itemId} {
+      allow read: if (hasRole(['member']) || hasDuty('proshop'));
+      allow create, update: if hasDuty('proshop') && isValidShopItem(request.resource.data);
+      allow delete: if hasDuty('proshop');
+    }
+
+    match /shopOrders/{orderId} {
+      allow read: if hasDuty('proshop') || (hasRole(['member']) && resource.data.memberUid == request.auth.uid);
+      allow create: if isNewShopOrder(request.resource.data, 'shopItems', true);
+      allow update: if isStaffOrderStep('proshop') || isMemberOrderStep();
+      allow delete: if false;
+    }
+
+    // The pool house (Leo, 2026-12-06): a walk-up restaurant whose menu members can order ahead from, picked up at
+    // the pool house. Run by staff with the Pool House duty.
+    match /poolSettings/{settingsId} {
+      allow read: if hasDuty('pool');
+      allow create: if isSetUpRecord(settingsId, 'pool');
+      allow update, delete: if false;
+    }
+
+    match /poolCategories/{categoryId} {
+      allow read: if (hasRole(['member']) || hasDuty('pool'));
+      allow create, update: if hasDuty('pool') && isValidShopCategory(request.resource.data);
+      allow delete: if hasDuty('pool');
+    }
+
+    match /poolItems/{itemId} {
+      allow read: if (hasRole(['member']) || hasDuty('pool'));
+      allow create, update: if hasDuty('pool') && isValidShopItem(request.resource.data);
+      allow delete: if hasDuty('pool');
+    }
+
+    match /poolOrders/{orderId} {
+      allow read: if hasDuty('pool') || (hasRole(['member']) && resource.data.memberUid == request.auth.uid);
+      allow create: if isNewShopOrder(request.resource.data, 'poolItems', false);
+      allow update: if isStaffOrderStep('pool') || isMemberOrderStep();
+      allow delete: if false;
+    }
+
+    // The clubhouse's dinner menu (Leo, 2026-12-06): members read it; clubhouse staff keep it up to date. Nobody
+    // orders from it, so there are no clubhouse menu orders.
+    match /clubMenuSettings/{settingsId} {
+      allow read: if hasDuty('dining');
+      allow create: if isSetUpRecord(settingsId, 'dining');
+      allow update, delete: if false;
+    }
+
+    match /clubMenuCategories/{categoryId} {
+      allow read: if (hasRole(['member']) || hasDuty('dining'));
+      allow create, update: if hasDuty('dining') && isValidShopCategory(request.resource.data);
+      allow delete: if hasDuty('dining');
+    }
+
+    match /clubMenuItems/{itemId} {
+      allow read: if (hasRole(['member']) || hasDuty('dining'));
+      allow create, update: if hasDuty('dining') && isValidShopItem(request.resource.data);
+      allow delete: if hasDuty('dining');
+    }
+
+    // Pay cards: the member fills out what they're paying their caddie, charged to their club account. Each member
+    // sends and reads only their own. Once sent, only the caddie master can change one (the amount, holes, or kind),
+    // recorded under their name; nobody can delete one. Totals are in cents.
+    function isValidPayment(data) {
+      return data.holes in [9, 18]
+        && data.kind in ['carry', 'forecaddie']
+        && data.total is int
+        && data.total > 0
+        && data.total <= 100000;
+    }
+
+    // A caddie on the roster (by number) or a Rat (by "rat:" and their id).
+    function isPayableCaddie(caddieKey) {
+      return caddieKey.matches('^[HAB]-[0-9]{1,3}$')
+        ? exists(/databases/$(database)/documents/caddies/$(caddieKey))
+          && get(/databases/$(database)/documents/caddies/$(caddieKey)).data.get('removed', false) == false
+        : caddieKey.matches('^rat:.+') && exists(/databases/$(database)/documents/rats/$(caddieKey.split(':')[1]));
+    }
+
+    // The suggested rates on the pay card. Members read them; only the caddie master changes them, under their own name.
+    // The rule checks the table's layout (both kinds, all four classes, 9 and 18 holes); checking all 16 boxes' amounts
+    // too goes over Firestore's limit on how much one rule may evaluate, so the app checks the amounts before saving,
+    // and members' apps fall back to the paper card's rate for any box that doesn't make sense.
+    function isRateRow(row) {
+      return row.keys().hasOnly(['9', '18']) && row.keys().hasAll(['9', '18']) && row['9'] is map && row['18'] is map;
+    }
+    function isRateKind(kind) {
+      return kind.keys().hasOnly(['Rat', 'Honor', 'A', 'B'])
+        && isRateRow(kind.Rat) && isRateRow(kind.Honor) && isRateRow(kind.A) && isRateRow(kind.B);
+    }
+
+    match /payCardSettings/{settingsId} {
+      allow read: if hasRole(['member', 'master']);
+      allow create, update: if hasRole(['master'])
+        && settingsId == 'rates'
+        && request.resource.data.keys().hasOnly(['rates', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['rates', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && request.resource.data.rates.keys().hasOnly(['carry', 'forecaddie'])
+        && isRateKind(request.resource.data.rates.carry)
+        && isRateKind(request.resource.data.rates.forecaddie)
+        && request.resource.data.updatedByUid == request.auth.uid
+        && request.resource.data.updatedByName == myAccount().name
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /payCards/{cardId} {
+      allow read: if hasRole(['master'])
+        || (hasRole(['member']) && resource.data.memberUid == request.auth.uid);
+      allow create: if hasRole(['member'])
+        && request.resource.data.keys().hasOnly(['memberUid', 'memberName', 'caddieKey', 'caddieName', 'date', 'holes',
+          'kind', 'total', 'createdAt'])
+        && request.resource.data.keys().hasAll(['memberUid', 'memberName', 'caddieKey', 'caddieName', 'date', 'holes',
+          'kind', 'total', 'createdAt'])
+        && request.resource.data.memberUid == request.auth.uid
+        && request.resource.data.memberName == myAccount().name
+        && request.resource.data.caddieKey is string
+        && isPayableCaddie(request.resource.data.caddieKey)
+        && request.resource.data.caddieName is string
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && isValidPayment(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if hasRole(['master'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['total', 'holes', 'kind', 'editedByName'])
+        && request.resource.data.editedByName == myAccount().name
+        && isValidPayment(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Dinner reservations. Clubhouse staff set the dining room's settings. Each seating keeps a running guest count
+    // that only changes in the same step as a booking or cancellation for exactly that party, and never goes over the
+    // seating's capacity, so a full seating can't be overbooked.
+    function diningCapacity() {
+      let path = /databases/$(database)/documents/diningSettings/main;
+      return exists(path) ? get(path).data.maxGuestsPerSeating : 20;
+    }
+
+    function diningMaxParty() {
+      let path = /databases/$(database)/documents/diningSettings/main;
+      return exists(path) ? get(path).data.maxPartySize : 8;
+    }
+
+    function diningClosedDates() {
+      let path = /databases/$(database)/documents/diningSettings/main;
+      return exists(path) ? get(path).data.closedDates : [];
+    }
+
+    function seatingPath(date, time) {
+      return /databases/$(database)/documents/diningSeatings/$(date + '_' + time.replace(':', ''));
+    }
+
+    function guestsBefore(path) {
+      return exists(path) ? get(path).data.guests : 0;
+    }
+
+    match /diningSettings/{settingsId} {
+      allow read: if (hasRole(['member']) || hasDuty('dining'));
+      allow write: if hasDuty('dining')
+        && settingsId == 'main'
+        && request.resource.data.keys().hasOnly(['firstSeating', 'lastSeating', 'intervalMinutes',
+          'maxGuestsPerSeating', 'maxPartySize', 'daysAhead', 'closedDates', 'dressCode'])
+        && request.resource.data.get('dressCode', '') is string
+        && request.resource.data.get('dressCode', '').size() <= 60
+        && request.resource.data.firstSeating.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && request.resource.data.lastSeating.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && request.resource.data.intervalMinutes in [15, 30, 60]
+        && request.resource.data.maxGuestsPerSeating is int
+        && request.resource.data.maxGuestsPerSeating >= 1
+        && request.resource.data.maxGuestsPerSeating <= 200
+        && request.resource.data.maxPartySize is int
+        && request.resource.data.maxPartySize >= 1
+        && request.resource.data.maxPartySize <= request.resource.data.maxGuestsPerSeating
+        && request.resource.data.daysAhead is int
+        && request.resource.data.daysAhead >= 1
+        && request.resource.data.daysAhead <= 200
+        && request.resource.data.closedDates is list
+        && request.resource.data.closedDates.size() <= 400;
+    }
+
+    // True if this write to a seating goes with booking or cancelling the reservation it names, for exactly that party:
+    // a new booking adds its party's seats, a cancellation of a booked table gives them back.
+    function isSeatingChangeFor(reservationId, change, date, time) {
+      let path = /databases/$(database)/documents/diningReservations/$(reservationId);
+      return getAfter(path).data.date == date
+        && getAfter(path).data.time == time
+        && ((!exists(path)
+            && getAfter(path).data.status == 'booked'
+            && getAfter(path).data.partySize == change)
+          || (exists(path)
+            && get(path).data.status == 'booked'
+            && getAfter(path).data.status == 'cancelled'
+            && get(path).data.partySize == -change));
+    }
+
+    match /diningSeatings/{seatingId} {
+      allow read: if (hasRole(['member']) || hasDuty('dining'));
+      // Written only together with the booking or cancellation named in lastReservationId. A booking can't take a
+      // seating over capacity; a cancellation always can give seats back, even if staff lowered the capacity since.
+      allow create, update: if (hasRole(['member']) || hasDuty('dining'))
+        && request.resource.data.keys().hasOnly(['date', 'time', 'guests', 'lastReservationId'])
+        && seatingId == request.resource.data.date + '_' + request.resource.data.time.replace(':', '')
+        && request.resource.data.guests is int
+        && request.resource.data.guests >= 0
+        && request.resource.data.lastReservationId is string
+        && isSeatingChangeFor(request.resource.data.lastReservationId,
+          request.resource.data.guests - guestsBefore(/databases/$(database)/documents/diningSeatings/$(seatingId)),
+          request.resource.data.date, request.resource.data.time)
+        && (request.resource.data.guests <= diningCapacity()
+          || request.resource.data.guests
+            < guestsBefore(/databases/$(database)/documents/diningSeatings/$(seatingId)));
+      allow delete: if false;
+    }
+
+    match /diningReservations/{reservationId} {
+      allow read: if hasDuty('dining')
+        || (hasRole(['member']) && resource.data.memberUid == request.auth.uid);
+      // A member books under their own name, taking exactly their party's seats in the same step.
+      allow create: if hasRole(['member'])
+        && request.resource.data.keys().hasOnly(['memberUid', 'memberName', 'date', 'time', 'partySize', 'notes',
+          'status', 'memberUnseen', 'createdAt'])
+        && request.resource.data.keys().hasAll(['memberUid', 'memberName', 'date', 'time', 'partySize', 'notes',
+          'status', 'memberUnseen', 'createdAt'])
+        && request.resource.data.memberUid == request.auth.uid
+        && request.resource.data.memberName == myAccount().name
+        && request.resource.data.date.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && request.resource.data.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && request.resource.data.partySize is int
+        && request.resource.data.partySize >= 1
+        && request.resource.data.partySize <= diningMaxParty()
+        && !(request.resource.data.date in diningClosedDates())
+        && request.resource.data.notes is string
+        && request.resource.data.notes.size() <= 200
+        && request.resource.data.status == 'booked'
+        && request.resource.data.memberUnseen == false
+        && request.resource.data.createdAt == request.time
+        && getAfter(seatingPath(request.resource.data.date, request.resource.data.time)).data.guests
+          == guestsBefore(seatingPath(request.resource.data.date, request.resource.data.time))
+            + request.resource.data.partySize
+        && getAfter(seatingPath(request.resource.data.date, request.resource.data.time)).data.lastReservationId
+          == reservationId;
+      // The member (their own) or clubhouse staff cancel, giving the party's seats back in the same step. The
+      // clubhouse cancelling marks it for the member to see.
+      allow update: if resource.data.status == 'booked'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledBy', 'memberUnseen'])
+        && request.resource.data.status == 'cancelled'
+        && ((hasRole(['member']) && resource.data.memberUid == request.auth.uid
+            && request.resource.data.cancelledBy == 'member' && request.resource.data.memberUnseen == false)
+          || (hasDuty('dining')
+            && request.resource.data.cancelledBy == 'clubhouse' && request.resource.data.memberUnseen == true))
+        && getAfter(seatingPath(resource.data.date, resource.data.time)).data.guests
+          == guestsBefore(seatingPath(resource.data.date, resource.data.time)) - resource.data.partySize
+        && getAfter(seatingPath(resource.data.date, resource.data.time)).data.lastReservationId == reservationId;
+      // The member marks that they've seen the clubhouse cancelled.
+      allow update: if hasRole(['member'])
+        && resource.data.memberUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUnseen'])
+        && request.resource.data.memberUnseen == false;
+      allow delete: if false;
+    }
+
+    // Tee times (Leo, 2026-12-07). Each time on the sheet is one teeSlots record named after its day and time, made
+    // only together with the group booking it (or by the pro, to block it) and never changed, so a taken time can't be
+    // taken again. Members read the sheet but no names on it; each group is readable by its players and the pro.
+    function teeSlotPath(date, time) {
+      return /databases/$(database)/documents/teeSlots/$(date + '_' + time.replace(':', ''));
+    }
+
+    function teeTimePath(teeTimeId) {
+      return /databases/$(database)/documents/teeTimes/$(teeTimeId);
+    }
+
+    function isTeeDate(value) {
+      return value is string && value.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$');
+    }
+
+    function isTeeClock(value) {
+      return value is string && value.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isPlayer(player) {
+      return player is map
+        && player.keys().hasOnly(['name', 'uid'])
+        && player.name is string
+        && player.name.size() >= 1
+        && player.name.size() <= 60
+        && (player.uid == null || player.uid is string);
+    }
+
+    match /teeSheetSettings/{settingsId} {
+      allow read: if hasRole(['member', 'pro']);
+      allow write: if hasRole(['pro'])
+        && settingsId == 'main'
+        && request.resource.data.keys().hasOnly(['firstTime', 'lastTime', 'intervalMinutes', 'daysAhead'])
+        && isTeeClock(request.resource.data.firstTime)
+        && isTeeClock(request.resource.data.lastTime)
+        && request.resource.data.firstTime <= request.resource.data.lastTime
+        && request.resource.data.intervalMinutes in [7, 8, 9, 10, 12, 15]
+        && request.resource.data.daysAhead is int
+        && request.resource.data.daysAhead >= 1
+        && request.resource.data.daysAhead <= 30;
+    }
+
+    match /teeSlots/{slotId} {
+      allow read: if hasRole(['member', 'pro']);
+      // A member's booking, saved in the same step as their group; or the pro blocking an open time for an event.
+      allow create: if slotId == request.resource.data.date + '_' + request.resource.data.time.replace(':', '')
+        && isTeeDate(request.resource.data.date)
+        && isTeeClock(request.resource.data.time)
+        && ((hasRole(['member'])
+            && request.resource.data.keys().hasOnly(['date', 'time', 'teeTimeId'])
+            && request.resource.data.teeTimeId is string
+            && !exists(teeTimePath(request.resource.data.teeTimeId))
+            && getAfter(teeTimePath(request.resource.data.teeTimeId)).data.bookedByUid == request.auth.uid
+            && getAfter(teeTimePath(request.resource.data.teeTimeId)).data.date == request.resource.data.date
+            && getAfter(teeTimePath(request.resource.data.teeTimeId)).data.time == request.resource.data.time)
+          || (hasRole(['pro'])
+            && request.resource.data.keys().hasOnly(['date', 'time', 'blocked'])
+            && request.resource.data.blocked is string
+            && request.resource.data.blocked.size() >= 1
+            && request.resource.data.blocked.size() <= 40));
+      allow update: if false;
+      // A time opens again when its group is cancelled in the same step, or the pro takes a block off.
+      allow delete: if ('teeTimeId' in resource.data
+          && !existsAfter(teeTimePath(resource.data.teeTimeId))
+          && (hasRole(['pro']) || get(teeTimePath(resource.data.teeTimeId)).data.bookedByUid == request.auth.uid))
+        || ('blocked' in resource.data && hasRole(['pro']));
+    }
+
+    match /teeTimes/{teeTimeId} {
+      allow read: if hasRole(['pro'])
+        || (hasRole(['member']) && request.auth.uid in resource.data.playerUids);
+      // A member books under their own name, first in the group, taking the time in the same step.
+      allow create: if hasRole(['member'])
+        && request.resource.data.keys().hasOnly(['date', 'time', 'bookedByUid', 'bookedByName', 'players',
+          'playerUids', 'createdAt'])
+        && request.resource.data.keys().hasAll(['date', 'time', 'bookedByUid', 'bookedByName', 'players',
+          'playerUids', 'createdAt'])
+        && isTeeDate(request.resource.data.date)
+        && isTeeClock(request.resource.data.time)
+        && request.resource.data.bookedByUid == request.auth.uid
+        && request.resource.data.bookedByName == myAccount().name
+        && request.resource.data.players is list
+        && request.resource.data.players.size() >= 1
+        && request.resource.data.players.size() <= 4
+        && request.resource.data.players[0] == {'name': myAccount().name, 'uid': request.auth.uid}
+        && (request.resource.data.players.size() < 2 || isPlayer(request.resource.data.players[1]))
+        && (request.resource.data.players.size() < 3 || isPlayer(request.resource.data.players[2]))
+        && (request.resource.data.players.size() < 4 || isPlayer(request.resource.data.players[3]))
+        && request.resource.data.playerUids is list
+        && request.resource.data.playerUids.size() <= request.resource.data.players.size()
+        && request.resource.data.playerUids[0] == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && getAfter(teeSlotPath(request.resource.data.date, request.resource.data.time)).data.teeTimeId == teeTimeId;
+      allow update: if false;
+      // The member who booked it, or the pro, cancels, opening the time in the same step.
+      allow delete: if (hasRole(['pro']) || (hasRole(['member']) && resource.data.bookedByUid == request.auth.uid))
+        && !existsAfter(teeSlotPath(resource.data.date, resource.data.time));
+    }
+
+    // Members others can add to their group: each member puts their own name here. The membership office takes a
+    // member off when their access is removed.
+    match /memberDirectory/{uid} {
+      allow read: if hasRole(['member', 'pro']);
+      allow create, update: if hasRole(['member'])
+        && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name == myAccount().name;
+      allow delete: if (signedIn() && uid == request.auth.uid) || hasDuty('membership');
+    }
+
+    // Loop assignment: the caddie master's roll call and the day's groups. Only the caddie master changes them;
+    // caddies, Rats, and the shack screen watch the board.
+    match /rollCall/{entryId} {
+      allow read: if hasRole(['caddie', 'rat', 'shack', 'master']);
+      allow create, update: if hasRole(['master'])
+        && request.resource.data.keys().hasOnly(['caddieKey', 'caddieName', 'date', 'checkedInAt', 'status', 'loops',
+          'returnedAt'])
+        && entryId == request.resource.data.date + '_' + request.resource.data.caddieKey
+        && request.resource.data.date.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && request.resource.data.caddieName is string
+        && request.resource.data.status in ['available', 'out']
+        && request.resource.data.loops is int
+        && request.resource.data.loops >= 0
+        && request.resource.data.loops <= 10;
+      allow delete: if hasRole(['master']);
+    }
+
+    match /loopGroups/{groupId} {
+      allow read: if hasRole(['caddie', 'rat', 'shack', 'master']);
+      allow create, update: if hasRole(['master'])
+        && request.resource.data.keys().hasOnly(['date', 'time', 'memberName', 'caddiesNeeded', 'assignments',
+          'createdAt'])
+        && request.resource.data.date.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && request.resource.data.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && request.resource.data.memberName is string
+        && request.resource.data.memberName.size() >= 1
+        && request.resource.data.memberName.size() <= 80
+        && request.resource.data.caddiesNeeded in [1, 2, 3, 4]
+        && request.resource.data.assignments is list
+        && request.resource.data.assignments.size() <= 4;
+      allow delete: if hasRole(['master']);
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

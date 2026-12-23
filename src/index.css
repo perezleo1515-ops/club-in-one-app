@@ -1,0 +1,3628 @@
+:root {
+  --green: #4e5d32; /* the club website's olive green */
+  --card-mint: #a9e8cd; /* the club's rating card stock */
+  --ink: #111;
+  --gold: #b8995a; /* from the club crest */
+  --cream: #f4ecd8;
+  --serif: "Libre Baskerville", Georgia, serif;
+  --green-light: #eef1e6;
+  --text: #1c2420;
+  --muted: #5b6660;
+  --border: #d5ddd8;
+  --red: #b3261e;
+  --surface: #ffffff;
+  --background: #f7f4ec; /* warm ivory, like club stationery */
+  font-family:
+    Lato,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--text);
+  background: var(--background);
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Form controls don't pick up the page font on their own. */
+input,
+select,
+button,
+textarea {
+  font-family: inherit;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--background);
+}
+
+.app {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+/* The club's header photo (set from the club settings), deepened with the club's olive so the cream text stays readable,
+   above a fine gold rule like the club's letterhead. */
+header {
+  margin: -16px -16px 20px;
+  padding: 36px 16px 0;
+  background-color: var(--green);
+  background-image: linear-gradient(180deg, rgb(40 48 26 / 0.45), rgb(40 48 26 / 0.85)), var(--header-photo, none);
+  background-size: cover;
+  background-position: center 65%;
+  border-bottom: 2px solid var(--gold);
+  color: var(--cream);
+}
+
+header h1 {
+  margin: 0;
+}
+
+/* Quiet text tabs; the selected one is underlined in gold. */
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+
+nav button {
+  padding: 12px 10px 10px;
+  font: inherit;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: rgb(244 236 216 / 0.8);
+  cursor: pointer;
+}
+
+nav button:hover {
+  color: var(--cream);
+}
+
+nav button.active {
+  color: var(--cream);
+  border-bottom-color: var(--gold);
+  font-weight: 700;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+.card h2 {
+  margin-top: 0;
+  font-family: var(--serif);
+}
+
+.field {
+  display: block;
+  margin: 0 0 20px;
+  padding: 0;
+  border: none;
+}
+
+.field > span,
+.field > label,
+.field legend {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.field input:not([type]),
+.field input[type="text"] {
+  width: 100%;
+  padding: 12px;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.hint {
+  color: var(--muted);
+  font-weight: normal;
+  font-size: 0.9rem;
+  margin-top: 0;
+}
+
+.rating-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.rating-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.rating-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rating-option.selected {
+  border-color: var(--green);
+  background: var(--green-light);
+  color: var(--green);
+}
+
+.rating-option:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.improvement-options {
+  display: grid;
+  gap: 4px;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 20px;
+  height: 20px;
+}
+
+button.primary {
+  width: 100%;
+  padding: 14px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  background: var(--green);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.errors {
+  color: var(--red);
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+
+.confirmation {
+  background: var(--green-light);
+  color: var(--green);
+  padding: 12px;
+  border-radius: 8px;
+  margin: 0 0 16px;
+  font-weight: 600;
+}
+
+.empty {
+  color: var(--muted);
+}
+
+.leaderboard,
+.roster {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.roster-group h3 {
+  margin: 20px 0 4px;
+}
+
+.roster th:first-child,
+.roster td:first-child {
+  width: 30%;
+}
+
+.leaderboard th,
+.leaderboard td,
+.roster th,
+.roster td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.leaderboard th,
+.roster th {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.leaderboard td:nth-child(n + 3),
+.leaderboard th:nth-child(n + 3) {
+  text-align: right;
+}
+
+.caddie-number {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* On its own line above the name in the leaderboard. (Not on table cells, which must stay cells so their bottom
+   lines meet the rest of the row.) */
+span.caddie-number {
+  display: block;
+}
+
+.caddie-name {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.caddie-match,
+.caddie-no-match {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.caddie-match {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--green);
+}
+
+.caddie-no-match {
+  color: var(--red);
+}
+
+.caddie-suggestions {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.caddie-suggestions button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  font-size: 1rem;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.caddie-suggestions button:hover {
+  border-color: var(--green);
+  background: var(--green-light);
+}
+
+.negative {
+  color: var(--red);
+}
+
+/* On phones the text tabs sit closer together and wrap onto a second line if needed. */
+@media (max-width: 600px) {
+  nav button {
+    padding: 10px 7px 8px;
+    font-size: 0.9rem;
+  }
+}
+
+.confirmation p {
+  margin: 0;
+}
+
+.favorite-button {
+  margin-top: 10px;
+  padding: 10px 14px;
+  min-height: 44px;
+  font-size: 1rem;
+  font-weight: 600;
+  border: 1px solid var(--green);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--green);
+  cursor: pointer;
+}
+
+.favorite-button.on {
+  background: var(--green);
+  color: white;
+}
+
+.favorite-star {
+  color: #c8960c;
+  font-size: 1.2rem;
+}
+
+.favorites-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.favorites-list li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.favorites-list .favorite-button {
+  margin-top: 0;
+}
+
+.promotion-rules {
+  padding-left: 20px;
+  margin: 0 0 8px;
+}
+
+.promotions {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.promotions th,
+.promotions td {
+  text-align: left;
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.promotions th {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.promotions td:last-child,
+.promotions th:last-child {
+  text-align: right;
+}
+
+.change-badge {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.change-badge.promoted,
+.change-badge.new {
+  color: var(--green);
+}
+
+.change-badge.dropped,
+.change-badge.secondYearB {
+  color: var(--red);
+}
+
+.suggestion-name {
+  flex: 1;
+}
+
+.caddie-avatar {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--green-light);
+}
+
+.caddie-avatar.initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--green);
+}
+
+/* The leaderboard and the Today board get more room so the shack TV can show their lists side by side. */
+.app.wide {
+  max-width: 1200px;
+}
+
+.ranked-lists {
+  display: grid;
+  gap: 24px;
+}
+
+@media (min-width: 900px) {
+  .ranked-lists {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  /* The Today board side by side on the shack TV or a laptop: the line, the groups, and roll call. */
+  .loop-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+
+  .loop-board > .card {
+    margin: 0;
+  }
+}
+
+.ranked-list h3 {
+  margin: 8px 0 2px;
+}
+
+.projected-number {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Each list shows the top 10 until "Show all" is tapped. */
+.show-all {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  font-size: 1rem;
+  border: 1px solid var(--green);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--green);
+  cursor: pointer;
+}
+
+.load-error {
+  color: var(--red);
+}
+
+.storage-note {
+  margin-top: 16px;
+  text-align: center;
+}
+
+button.primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.signed-in {
+  margin: 0 0 12px;
+  color: var(--cream);
+}
+
+.link-button {
+  margin-left: 8px;
+  padding: 4px 6px;
+  font-size: inherit;
+  background: none;
+  border: none;
+  color: var(--gold);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* On its own line, lined up with the text around it. */
+.alerts-button {
+  display: block;
+  margin: 0 0 8px;
+  padding-left: 0;
+}
+
+.accounts-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.accounts-list li {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.account-name {
+  display: grid;
+}
+
+/* A college caddie, shown next to their grade on the Accounts page. */
+.rat-badge {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* The "Are you a caddie?" question while waiting for approval. */
+.year-in-school {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+}
+
+.year-in-school legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+
+.new-or-returning {
+  margin: 12px 0 0;
+  padding: 0;
+  border: none;
+}
+
+.new-or-returning legend {
+  font-weight: 400;
+}
+
+/* Finding a returning caddie on the Accounts page takes its own line. */
+.caddie-search {
+  flex-basis: 100%;
+  margin: 8px 0 0;
+}
+
+.year-in-school select,
+.year-in-school .save-account {
+  margin-top: 8px;
+}
+
+.account-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-controls label {
+  /* Visible to screen readers; the dropdown's options already say what it's for. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.account-controls select,
+.save-account,
+.decline-account {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.save-account {
+  border-color: var(--green);
+  background: var(--green);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Decline and Remove access: outlined, so they don't compete with Approve. */
+.decline-account {
+  border-color: var(--red);
+  color: var(--red);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---- The club header ---- */
+.club-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* The dark crest sits on a small cream badge so it stands out against the photo. */
+.header-crest {
+  flex-shrink: 0;
+  width: 50px;
+  height: 50px;
+  padding: 5px;
+  object-fit: contain;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  background: var(--cream);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+
+/* The monogram stand-in, sized for the header. */
+.header-crest.crest-monogram {
+  margin: 0;
+  padding: 0;
+  background: #1c1c1c;
+}
+
+.header-crest .crest-year {
+  display: none;
+}
+
+.header-crest .crest-letter {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.club-name {
+  margin: 0;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--cream);
+}
+
+.club-subtitle {
+  margin: 4px 0 8px;
+  font-size: 0.8rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #e2c995; /* a lighter gold so it reads over the photo */
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+}
+
+@media (max-width: 600px) {
+  .club-name {
+    font-size: 1.2rem;
+    letter-spacing: 0.03em;
+  }
+}
+
+/* ---- The rating form, drawn like the paper rating card ---- */
+.paper-card {
+  background: var(--card-mint);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 20px 18px;
+  /* A thin gold line just inside the edge, like a club scorecard. */
+  box-shadow:
+    inset 0 0 0 6px var(--card-mint),
+    inset 0 0 0 7px var(--gold),
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 6px 18px rgb(0 0 0 / 0.08);
+}
+
+.paper-title {
+  margin: 4px 0 14px;
+  text-align: center;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+}
+
+.paper-boxes {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+}
+
+.paper-box {
+  display: grid;
+  border: 2px solid var(--ink);
+  background: rgb(255 255 255 / 0.35);
+}
+
+.paper-box-label,
+.paper-caption {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.paper-box .paper-box-label {
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--ink);
+  text-align: center;
+}
+
+.paper-box-value {
+  padding: 8px 12px;
+  font-size: 1.2rem;
+  text-align: center;
+}
+
+.paper-number input {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 1.2rem;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+}
+
+.paper-number input:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: -3px;
+}
+
+.paper-section {
+  border: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.paper-instructions {
+  font-family: var(--serif);
+  font-size: 0.85rem;
+  font-style: italic;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+
+.paper-heading {
+  width: 100%;
+  margin-bottom: 6px;
+  padding-top: 10px;
+  border-top: 2px solid var(--ink);
+  text-align: center;
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.paper-ratings {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px 12px;
+}
+
+@media (min-width: 480px) {
+  .paper-ratings {
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+  }
+}
+
+.paper-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+
+.paper-check {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+/* The real input stays for keyboards and screen readers; the drawn box shows its state. */
+.paper-check input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.paper-box-mark {
+  flex-shrink: 0;
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  background: rgb(255 255 255 / 0.35);
+}
+
+/* A pen-style X when checked, like a member marking the card. */
+.paper-check input:checked + .paper-box-mark::before,
+.paper-check input:checked + .paper-box-mark::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  width: 3px;
+  height: 26px;
+  background: #1d3f8f;
+  border-radius: 2px;
+}
+
+.paper-check input:checked + .paper-box-mark::before {
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.paper-check input:checked + .paper-box-mark::after {
+  transform: translateX(-50%) rotate(-45deg);
+}
+
+.paper-check input:focus-visible + .paper-box-mark {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+
+.paper-fold {
+  margin: 18px -18px;
+  border: none;
+  border-top: 1px dashed rgb(0 0 0 / 0.3);
+}
+
+.paper-member {
+  display: grid;
+  gap: 2px;
+}
+
+.paper-signature,
+.paper-line-input {
+  padding: 6px 2px;
+  border: none;
+  border-bottom: 2px solid var(--ink);
+  background: transparent;
+  font-family: "Bradley Hand", "Segoe Script", cursive;
+  font-size: 1.4rem;
+  color: #1d3f8f;
+}
+
+.paper-line-input:focus-visible {
+  outline: 3px solid var(--green);
+}
+
+.paper-caption {
+  text-align: center;
+}
+
+.paper-card .caddie-suggestions button,
+.paper-card .caddie-match {
+  background: rgb(255 255 255 / 0.7);
+}
+
+.paper-card .errors,
+.paper-card .confirmation {
+  margin-top: 14px;
+}
+
+.paper-deposit {
+  width: 100%;
+  margin-top: 16px;
+  padding: 14px;
+  border: none;
+  background: var(--ink);
+  color: white;
+  font-family: var(--serif);
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.paper-deposit:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* ---- Reviews page ---- */
+.reviews-caddie {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 4px;
+}
+
+.reviews-summary h3,
+.reviews-caddie + .reviews-summary h3 {
+  margin: 18px 0 6px;
+  font-family: var(--serif);
+}
+
+.rating-counts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  text-align: center;
+}
+
+.rating-counts li {
+  padding: 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.rating-count {
+  display: block;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  color: var(--green);
+}
+
+.improvement-counts {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.review-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.review-list li {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--gold);
+  border-radius: 6px;
+}
+
+.review-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+/* A caddie's own row on the leaderboard. */
+.own-row td {
+  background: #f6edd6;
+  font-weight: 700;
+}
+
+.you-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--gold);
+  color: #2b1d10;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* ---- Sign-in screen: a photo of the course on top, the crest on the seam, the club's olive below ---- */
+.sign-in-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--green);
+}
+
+.sign-in-photo {
+  flex: 0 0 48vh;
+  background-size: cover;
+  background-position: center 55%;
+  border-bottom: 2px solid var(--gold);
+}
+
+.sign-in-panel {
+  flex: 1;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 0 24px 32px;
+  text-align: center;
+  color: var(--cream);
+}
+
+/* The crest sits on the seam between the photo and the panel. */
+.sign-in-crest {
+  display: block;
+  width: 110px;
+  height: auto;
+  margin: -56px auto 14px;
+  position: relative;
+}
+
+.crest-monogram {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  margin: -48px auto 14px;
+  position: relative;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  background: #1c1c1c;
+  color: var(--gold);
+  font-family: var(--serif);
+}
+
+.crest-year {
+  margin-top: 14px;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+}
+
+.crest-letter {
+  margin-top: -10px;
+  font-size: 2.6rem;
+  line-height: 1;
+}
+
+.sign-in-club {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+}
+
+.sign-in-place {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #e2c995;
+}
+
+.sign-in-rule {
+  width: 60px;
+  margin: 18px auto;
+  border: none;
+  border-top: 1px solid var(--gold);
+}
+
+.sign-in-title {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-weight: 400;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+}
+
+.sign-in-welcome {
+  margin: 0 0 20px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: rgb(244 236 216 / 0.9);
+}
+
+.sign-in-error {
+  margin: 0 0 14px;
+  padding: 10px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.92);
+  color: var(--red);
+}
+
+.sign-in-button {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  background: var(--cream);
+  color: #2b2414;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+
+.sign-in-button:hover {
+  background: #fff;
+}
+
+/* ---- Caddie master rating edits ---- */
+.rating-editor {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.rating-editor fieldset {
+  border: none;
+  padding: 0;
+}
+
+.rating-editor legend {
+  font-weight: 600;
+}
+
+.editor-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0 12px;
+}
+
+.editor-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.link-button.danger {
+  color: var(--red);
+}
+
+.edited-badge {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.change-history {
+  margin-top: 24px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.change-details {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+/* ---- Roster editing (caddie master) ---- */
+/* Read by screen readers, hidden on screen. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.roster-setup {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+}
+
+.roster-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.roster-inline {
+  margin-top: 4px;
+}
+
+.roster-actions {
+  white-space: nowrap;
+}
+
+/* Caddie requests */
+header {
+  position: relative;
+}
+
+.notification-bell {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.3rem;
+  border: none;
+  border-radius: 22px;
+  background: rgb(0 0 0 / 0.25);
+  color: var(--cream);
+  cursor: pointer;
+}
+
+.bell-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 20px;
+  padding: 1px 5px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 18px;
+  border-radius: 10px;
+  background: var(--red);
+  color: white;
+}
+
+.alert-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-left: 4px solid var(--gold);
+  border-radius: 8px;
+  background: var(--cream);
+  font-weight: 600;
+}
+
+.alert-banner span {
+  flex: 1;
+}
+
+.request-form label,
+.tee-partners label {
+  display: block;
+  margin: 12px 0 4px;
+  font-weight: 600;
+}
+
+.request-when {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* Big enough to tap on a phone, and 16px text so iPhones don't zoom in. */
+.request-form input,
+.tee-partners input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.request-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.request-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.request-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.request-status {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.status-confirmed .request-status {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.status-declined .request-status,
+.status-cancelled .request-status {
+  color: var(--red);
+}
+
+.request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.request-actions button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The main answer (Accept or Approve) is filled green, so it stands out from Decline. */
+.request-actions button.primary {
+  width: auto;
+  border-color: var(--green);
+  background: var(--green);
+  color: white;
+  font-weight: 600;
+}
+
+.new-badge {
+  align-self: flex-start;
+  padding: 1px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border-radius: 10px;
+  background: var(--gold);
+  color: white;
+}
+
+.field-error {
+  color: var(--red);
+  font-size: 0.9rem;
+}
+
+.time-reading {
+  display: block;
+  min-height: 1.3em;
+  margin-top: 4px;
+}
+
+/* The approval screen's check of a returning caddie's number. */
+.number-check {
+  display: block;
+  margin: 4px 0;
+  font-size: 0.95rem;
+}
+
+.number-check.match {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.number-check.warning {
+  color: var(--red);
+  font-weight: 600;
+}
+
+/* The Course tab: one hole at a time. */
+.hole-facts {
+  margin: 0 0 8px;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.hole-description {
+  line-height: 1.5;
+}
+
+.hole-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.hole-steps button,
+.hole-picker button {
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.hole-steps button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.hole-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+}
+
+.hole-picker button {
+  padding: 0;
+}
+
+.hole-picker button.active {
+  border-color: var(--green);
+  background: var(--green);
+  color: white;
+  font-weight: 700;
+}
+
+.nine-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.nine-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nine-picker button.active {
+  border: 2px solid var(--green);
+  background: var(--green-light);
+}
+
+.nine-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--muted); /* keeps the white nine's dot visible */
+}
+
+/* Today's official: in the header for everyone, and at the top of the Course tab. */
+.header-official {
+  margin-top: 2px;
+}
+
+.official-line {
+  margin: 0 0 12px;
+}
+
+.official-editor label {
+  display: block;
+  margin: 12px 0 4px;
+  font-weight: 600;
+}
+
+.official-editor input,
+.official-editor select {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.official-nines {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* The member's home screen: four big sections. */
+.member-home h2 {
+  margin: 0 0 12px;
+}
+
+.section-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.section-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 120px;
+  padding: 16px;
+  text-align: left;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--gold);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.section-card-title {
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.section-card-description {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* "‹ Home" sits on its own line, so a section's tabs get the whole row. */
+nav .home-button {
+  flex-basis: 100%;
+  padding: 8px 10px 0;
+  text-align: left;
+  font-weight: 700;
+  border-bottom: none;
+}
+
+/* A member section's tabs share one row evenly, however many there are; a long name wraps inside its own tab. */
+.section-tabs {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  width: 100%;
+}
+
+.section-tabs button {
+  padding-left: 4px;
+  padding-right: 4px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* The scorecard: big score buttons, one tap per player per hole. */
+.scorecard-start label {
+  display: block;
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.scorecard-nines {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.scorecard-start select,
+.scorecard-start input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.scorecard-players {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: none;
+}
+
+.scorecard-players legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.player-you {
+  margin: 0;
+}
+
+.score-row {
+  margin: 12px 0;
+}
+
+.score-row-name {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.score-buttons {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.score-buttons button {
+  min-height: 48px;
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.score-buttons button[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green);
+  color: white;
+}
+
+.hole-picker button.done:not(.active) {
+  background: var(--green-light);
+}
+
+.scorecard .primary {
+  margin-top: 16px;
+}
+
+.scorecard-start-over {
+  margin: 12px 0 0;
+}
+
+.scorecard-totals {
+  width: 100%;
+  margin: 12px 0;
+  border-collapse: collapse;
+}
+
+.scorecard-totals th,
+.scorecard-totals td {
+  padding: 8px 6px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.past-rounds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.past-rounds li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+/* The pay card: the club's yellow card stock, with its thin gold line inside the edge (no green from the rating
+   card). */
+.pay-card {
+  --pay-card-yellow: #f6e9a6;
+  background: var(--pay-card-yellow);
+  box-shadow:
+    inset 0 0 0 6px var(--pay-card-yellow),
+    inset 0 0 0 7px var(--gold),
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 6px 18px rgb(0 0 0 / 0.08);
+}
+
+.ask-caddie-master {
+  margin: 8px 0 16px;
+  font-size: 0.95rem;
+}
+
+.pay-card-lines {
+  margin-bottom: 16px;
+}
+
+.pay-card-lines label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.pay-card-lines input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.pay-card-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin-top: 6px;
+}
+
+.pay-card-edit label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.9rem;
+}
+
+.pay-card-edit input,
+.pay-card-edit select {
+  min-height: 40px;
+  padding: 6px 8px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.pay-card-edit input {
+  width: 6em;
+}
+
+/* Dinner reservations: chips for party size and night, a grid of open times. */
+.dining-step {
+  display: block;
+  margin: 16px 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The nights scroll sideways, like a restaurant app's date picker. */
+.chip-row.scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+.chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green);
+  color: white;
+}
+
+.chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.chip-note {
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+
+.time-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.chip.time {
+  border-radius: 8px;
+}
+
+.dining input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font: inherit;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.seating h3 {
+  margin: 16px 0 4px;
+}
+
+.dining-settings label,
+.tee-form label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.dining-settings input,
+.dining-settings select,
+.tee-form input,
+.tee-form select {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 10px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.closed-add {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+/* Ending the season: a clear, two-step confirmation. */
+.end-season {
+  margin: 12px 0 16px;
+}
+
+.end-season-confirm {
+  padding: 12px 14px;
+  border: 2px solid var(--red);
+  border-radius: 8px;
+}
+
+.end-season-confirm h3 {
+  margin-top: 0;
+}
+
+/* Loop assignment: the day's board. */
+.own-loop {
+  font-weight: 700;
+  border-left: 4px solid var(--gold);
+}
+
+.up-next {
+  margin: 0;
+  padding-left: 1.5em;
+}
+
+.up-next li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.up-next .new-badge {
+  margin-left: 8px;
+}
+
+.add-group {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.add-group label,
+.roll-call-add label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.add-group input,
+.roll-call-add input,
+.assign-row select {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 10px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.assign-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.assign-row select {
+  flex: 1;
+  min-width: 180px;
+  width: auto;
+}
+
+.assigned {
+  margin: 4px 0;
+  padding-left: 1.2em;
+}
+
+.roll-call-add {
+  display: grid;
+  gap: 6px;
+}
+
+.requested-groups h3 {
+  margin: 8px 0 4px;
+}
+
+/* Lists of orders, pay cards, reservations, groups, and roll call: one entry per row, with its parts spaced out. */
+.order-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.order-list > li:last-child {
+  border-bottom: none;
+}
+
+.order-status {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.order-list .assigned,
+.order-list .assign-row {
+  flex-basis: 100%;
+}
+
+.assigned li {
+  padding: 2px 0;
+}
+
+/* The golf pro writing a hole's description on the Course tab. */
+.hole-description-editor label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.hole-description-editor textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  font-size: 1rem;
+  line-height: 1.5;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+.editor-actions {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+}
+
+button.secondary {
+  min-height: 44px;
+  padding: 10px 14px;
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid var(--green);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--green);
+  cursor: pointer;
+}
+
+/* Yards from each tee on the Holes tab, each with its tee's color. */
+.hole-yards {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.hole-yards li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tee-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+
+.tee-black {
+  background: #222;
+}
+
+.tee-blue {
+  background: #1f4e9c;
+}
+
+.tee-white {
+  background: #fff;
+}
+
+.tee-gold {
+  background: #c9a227;
+}
+
+.tee-red {
+  background: #b3261e;
+}
+
+.local-rules {
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.local-rules summary {
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 32px;
+}
+
+.local-rules ul {
+  padding-left: 20px;
+  line-height: 1.5;
+}
+
+/* ---- The paper scorecard: cream card stock, a double-ruled border, serif numbers, and the nine's name printed
+   faintly across the middle, like Butterfield's card. ---- */
+.paper-scorecard {
+  position: relative;
+  overflow-x: auto; /* on the narrowest phones the card scrolls inside itself, never the page */
+  margin: 12px 0;
+  padding: 6px;
+  background: #fbf8ef;
+  border: 3px double #2b2b2b;
+  color: #1a1a1a;
+  font-family: var(--serif);
+}
+
+.paper-watermark {
+  position: absolute;
+  inset: 52% 0 auto;
+  text-align: center;
+  font-size: 2.6rem;
+  font-weight: 700;
+  color: var(--nine-color);
+  opacity: 0.2;
+  pointer-events: none;
+  /* White on cream needs an outline to show at all; the other nines don't. */
+  -webkit-text-stroke: var(--nine-outline, 0);
+}
+
+.paper-scorecard table {
+  position: relative;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.paper-scorecard th,
+.paper-scorecard td {
+  border: 1px solid #2b2b2b;
+  padding: 3px 1px;
+  text-align: center;
+  font-weight: normal;
+}
+
+.paper-scorecard th[scope="row"] {
+  text-align: left;
+  padding-left: 4px;
+  white-space: nowrap;
+  font-size: 0.7rem;
+}
+
+.paper-scorecard thead th {
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.paper-scorecard thead button {
+  min-width: 24px;
+  min-height: 32px;
+  padding: 0;
+  font: inherit;
+  background: none;
+  border: none;
+  color: inherit;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+/* The combination tees sit between their two sets, with small ▲▼ marks and a boxed label, as on the card. */
+.paper-scorecard .combo-row th,
+.paper-scorecard .combo-row td {
+  border-top: none;
+  border-bottom: none;
+  font-size: 0.55rem;
+  line-height: 1;
+  padding: 1px;
+}
+
+.paper-scorecard .tee-row td,
+.paper-scorecard .tee-row th {
+  border-bottom: none;
+}
+
+.combo-label {
+  display: inline-block;
+  border: 1px solid #2b2b2b;
+  padding: 0 3px;
+  font-size: 0.5rem;
+  letter-spacing: 0.02em;
+}
+
+.paper-scorecard .in-play th,
+.paper-scorecard .in-play td {
+  font-weight: 700;
+  background: rgb(184 153 90 / 0.18);
+}
+
+.paper-scorecard .par-row th,
+.paper-scorecard .par-row td {
+  border-top: 2px solid #2b2b2b;
+}
+
+.paper-scorecard .score-line td {
+  height: 26px;
+  font-size: 0.85rem;
+  font-family: "Bradley Hand", "Segoe Print", cursive; /* written in by hand */
+  color: #1f3a8a;
+}
+
+.paper-scorecard .card-total {
+  font-weight: 700;
+}
+
+.paper-scorecard .current {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+/* The card's handicap boxes: two numbers split by a diagonal line. */
+.handicap-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font-size: 0.6rem;
+  line-height: 1.1;
+  background: linear-gradient(to top right, transparent calc(50% - 0.5px), #2b2b2b, transparent calc(50% + 0.5px));
+}
+
+.handicap-pair span:first-child {
+  text-align: left;
+}
+
+.handicap-pair span:last-child {
+  text-align: right;
+  padding-top: 6px;
+}
+
+/* The hole being played, in the card's boxed style: nine and hole, par, yards, handicap. */
+.hole-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 4px 0 12px;
+  border: 3px double #2b2b2b;
+  background: #fbf8ef;
+  font-family: var(--serif);
+  text-align: center;
+}
+
+.hole-strip div {
+  padding: 6px 2px;
+  border-left: 1px solid #2b2b2b;
+}
+
+.hole-strip div:first-child {
+  border-left: none;
+}
+
+.hole-strip small {
+  display: block;
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.hole-strip strong {
+  font-size: 1.25rem;
+}
+
+.player-setup {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 6px 0 12px;
+}
+
+.player-setup select {
+  width: 100%;
+}
+
+.card-toggle {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.player-setup label span {
+  display: block;
+  font-size: 0.8rem;
+  margin-bottom: 2px;
+}
+
+/* On phones the card uses the full width of its panel, and the row names wrap, so all nine holes and the total fit. */
+@media (max-width: 600px) {
+  .paper-scorecard {
+    margin: 12px -16px;
+    padding: 3px;
+  }
+
+  .paper-scorecard table {
+    font-size: 0.66rem;
+  }
+
+  .paper-scorecard th[scope="row"] {
+    width: 44px;
+    white-space: normal;
+    line-height: 1.05;
+    font-size: 0.6rem;
+    padding-left: 2px;
+  }
+
+  .paper-scorecard th,
+  .paper-scorecard td {
+    padding: 3px 0;
+  }
+
+  .combo-label {
+    font-size: 0.4rem;
+    padding: 0 1px;
+  }
+
+  .handicap-pair {
+    font-size: 0.5rem;
+  }
+}
+
+/* The pace tracker's one line, just under the hole strip. */
+.pace-line {
+  margin: -4px 0 10px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.pace-line > span:first-child {
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* Match play: strokes marked with a dot in the score box, and the result on the finished round. */
+.stroke-dot {
+  position: relative;
+  top: -0.4em;
+  font-size: 0.7em;
+  color: var(--red);
+  font-family: var(--serif);
+}
+
+.scorecard-match {
+  border: none;
+  padding: 0;
+  margin: 0 0 16px;
+}
+
+.scorecard-match legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.scorecard-match select,
+.match-handicaps input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.match-handicaps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.match-handicaps span {
+  display: block;
+  font-size: 0.8rem;
+  margin-bottom: 2px;
+}
+
+.match-result {
+  font-size: 1.1rem;
+}
+
+/* The suggested rates on the caddie master's Pay cards tab, and their editor. */
+.rates-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 14px;
+}
+
+.rates-table caption {
+  text-align: left;
+  font-weight: 700;
+  padding: 4px 0;
+}
+
+.rates-table th,
+.rates-table td {
+  text-align: left;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.rates-edit {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 0 0 14px;
+  padding: 8px 10px;
+}
+
+.rates-edit legend {
+  font-weight: 700;
+  padding: 0 4px;
+}
+
+.rates-edit-row {
+  display: grid;
+  grid-template-columns: 3.6rem 1fr 1fr 1fr 2.6rem;
+  gap: 6px;
+  align-items: end;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.rates-edit-row:last-child {
+  border-bottom: none;
+}
+
+.rates-edit-label {
+  font-weight: 600;
+  font-size: 0.85rem;
+  padding-bottom: 10px;
+}
+
+.rates-edit-row label span {
+  display: block;
+  font-size: 0.7rem;
+}
+
+.rates-edit-row input:not([type="checkbox"]) {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 4px;
+  font-size: 1rem;
+}
+
+.rates-plus {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 8px;
+}
+
+/* 5-point Scotch on the hole being played. */
+.scotch-hole {
+  margin-bottom: 10px;
+}
+
+.closest-choice {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+
+.closest-choice > span {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+}
+
+.closest-choice button {
+  min-height: 44px;
+  font: inherit;
+  font-size: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.closest-choice button[aria-pressed="true"] {
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
+  font-weight: 700;
+}
+
+.press-button {
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.press-button[aria-pressed="true"] {
+  background: var(--green-light);
+}
+
+.scotch-points {
+  text-align: center;
+  margin: 0;
+}
+
+.nassau-choice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 8px 0 0;
+  font-size: 0.95rem;
+}
+
+.nassau-choice input {
+  margin-top: 4px;
+}
+
+/* ---- The Club in One first page: its own look, the same for every club, before picking one. ---- */
+.club-picker {
+  min-height: 100vh;
+  background: linear-gradient(170deg, #1d4a2f 0%, #0f2a1a 100%);
+  color: #f4ecd8;
+}
+
+.club-picker-panel {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 56px 20px 32px;
+  text-align: center;
+}
+
+.club-in-one-mark {
+  width: 72px;
+  height: 72px;
+  color: #f4ecd8;
+}
+
+.club-in-one-name {
+  margin: 6px 0 0;
+  font-family: var(--serif);
+  font-size: 2.2rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.club-in-one-tagline {
+  margin: 6px 0 34px;
+  color: rgb(244 236 216 / 0.85);
+}
+
+.club-picker-heading {
+  margin: 0 0 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #e2c995;
+}
+
+.club-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.club-choice {
+  width: 100%;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid rgb(226 201 149 / 0.6);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.96);
+  color: #1c2420;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.club-choice:hover {
+  background: #fff;
+}
+
+.club-choice strong {
+  display: block;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.1rem;
+}
+
+.club-choice-place {
+  display: block;
+  font-size: 0.85rem;
+  color: #5b6660;
+}
+
+.club-choice-crest {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  object-fit: contain;
+}
+
+/* A club without a crest image shows its monogram, small, in the list. */
+.club-choice .crest-monogram {
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  flex: none;
+}
+
+.club-choice .crest-monogram .crest-letter {
+  font-size: 1.3rem;
+  margin-top: -4px;
+}
+
+.club-choice .crest-monogram .crest-year {
+  margin-top: 4px;
+  font-size: 0.5rem;
+}
+
+.club-picker-note {
+  margin-top: 24px;
+  font-size: 0.85rem;
+  color: rgb(244 236 216 / 0.7);
+}
+
+.sign-in-change-club {
+  margin-top: 16px;
+  background: none;
+  border: none;
+  color: #e2c995;
+  text-decoration: underline;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+/* The halfway house: the menu by category, each item with big − and + buttons, and "For my caddie" under it. */
+.menu-category h3 {
+  margin: 20px 0 4px;
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  color: var(--green);
+}
+
+.menu-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.menu-item-name {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+}
+
+.menu-item-name .hint {
+  font-weight: 400;
+}
+
+.quantity {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.quantity > span {
+  min-width: 1.5ch;
+  text-align: center;
+  font-weight: 700;
+}
+
+.quantity button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--green);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--green);
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.quantity button:disabled {
+  border-color: var(--border);
+  color: var(--border);
+  cursor: default;
+}
+
+.for-caddie {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.for-caddie label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.for-caddie input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--green);
+}
+
+.halfway-order > label {
+  display: block;
+  margin: 16px 0 4px;
+  font-weight: 600;
+}
+
+/* 16px text so iPhones don't zoom in. */
+.halfway-order > input,
+.halfway-order > select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.halfway-order .primary {
+  width: 100%;
+}
+
+.order-total {
+  margin: 16px 0 8px;
+  font-size: 1.1rem;
+}
+
+/* Staff see each window on its own line. */
+.window-line {
+  flex-basis: 100%;
+}
+
+.window-label {
+  font-weight: 700;
+}
+
+/* Staff add or edit a menu item: name, price, and category, each full width on a phone. */
+.menu-add {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.menu-add label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.menu-add input,
+.menu-add select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.menu-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.menu-list > li > form {
+  flex-basis: 100%;
+}
+
+/* Each item's drawn picture, to the left of its name. */
+.menu-picture {
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+
+.menu-list > li > .menu-item-name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Items with choices, like the burger. */
+.choose-button {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid var(--green);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--green);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.choose-button[aria-expanded="true"] {
+  background: var(--green);
+  color: var(--cream);
+}
+
+.choice-panel {
+  flex-basis: 100%;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--green-light);
+}
+
+.choice-panel fieldset {
+  margin: 0 0 12px;
+  padding: 0;
+  border: none;
+}
+
+.choice-panel legend {
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+.choice-panel label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+
+.choice-panel input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--green);
+}
+
+.choice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+
+.chosen-lines {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chosen-lines li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  color: var(--muted);
+}
+
+/* Staff pick a picture from a list, with the one picked shown beside it. */
+.picture-select {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.picture-select select {
+  flex: 1;
+}
+
+/* Staff set an item's choices: each set in a box, each choice on one line (name, extra charge, remove). */
+.choice-editor-title {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+
+.choice-set {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--green-light);
+}
+
+.choice-set > label {
+  display: block;
+  font-weight: 600;
+}
+
+.choice-set > label input {
+  margin-top: 4px;
+}
+
+.pick-kind {
+  display: flex;
+  gap: 20px;
+  margin: 10px 0;
+}
+
+.pick-kind label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+}
+
+.menu-add .pick-kind input {
+  width: 20px;
+  min-height: 0;
+  height: 20px;
+  accent-color: var(--green);
+}
+
+.choice-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choice-rows li {
+  display: grid;
+  grid-template-columns: 1fr 84px 36px;
+  align-items: center;
+  gap: 8px;
+}
+
+.choice-rows .link-button {
+  min-height: 44px;
+}
+
+.choice-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* The pro shop: pick up or deliver to a locker, and choices that are sold out. */
+.delivery-choice {
+  margin: 20px 0 4px;
+  padding: 0;
+  border: none;
+}
+
+.delivery-choice legend {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.delivery-choice label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.delivery-choice input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--green);
+}
+
+.choice-panel label.sold-out {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.sold-out-note {
+  color: var(--red);
+}
+
+.stock-panel {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--green-light);
+}
+
+.stock-panel legend {
+  padding: 0 4px;
+  font-size: 0.95rem;
+}
+
+.stock-panel label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-right: 16px;
+}
+
+.stock-panel input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--green);
+}
+
+/* The Club manager ticks each duty a staff member has. These labels show, unlike the role dropdown's. */
+.duty-choices {
+  flex-basis: 100%;
+  margin: 4px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.duty-choices legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.account-controls .duty-choices label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  min-height: 44px;
+}
+
+.duty-choices input {
+  accent-color: var(--green);
+}
+
+/* Dinner at the clubhouse, set like fine dining (Leo, 2026-12-06): an evening palette of deep green, cream, and gold,
+   printed-menu type, and a reservation card that builds as members choose. Only this screen is dark. */
+.fine-dining {
+  --fd-bg: #1d2416;
+  --fd-cream: #f4ecd8;
+  --fd-soft: #c9bda0;
+  --fd-line: #6e5f3c;
+  margin: 0 -4px;
+  padding: 28px 20px 24px;
+  border-radius: 18px;
+  background: var(--fd-bg);
+  color: var(--fd-cream);
+}
+
+.fine-dining .fd-header {
+  text-align: center;
+}
+
+.fd-emblem {
+  color: var(--gold);
+}
+
+.fine-dining h2#dining-heading {
+  margin: 8px 0 6px;
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--fd-cream);
+}
+
+.fine-dining h2#dining-heading em {
+  display: block;
+  font-style: italic;
+}
+
+.fd-subtitle,
+.fd-hint {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: var(--fd-soft);
+  text-align: center;
+}
+
+.fd-header::after {
+  content: "";
+  display: block;
+  height: 1px;
+  margin: 18px 40px 0;
+  background: var(--gold);
+  opacity: 0.45;
+}
+
+.fine-dining .fd-label {
+  margin: 22px 0 12px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--gold);
+}
+
+.fd-party {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+}
+
+.fd-party button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--fd-line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gold);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.fd-party button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.fd-party-size {
+  min-width: 1.5ch;
+  font-family: var(--serif);
+  font-size: 2.2rem;
+  text-align: center;
+}
+
+.fd-nights {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+.fd-night {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 70px;
+  padding: 10px 6px;
+  border: 1px solid var(--fd-line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fd-cream);
+  cursor: pointer;
+}
+
+.fd-night-top {
+  font-size: 0.72rem;
+  color: var(--fd-soft);
+}
+
+.fd-night-day {
+  font-family: var(--serif);
+  font-size: 1rem;
+}
+
+.fd-night[aria-pressed="true"],
+.fd-time[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--fd-bg);
+}
+
+.fd-night[aria-pressed="true"] .fd-night-top {
+  color: var(--fd-bg);
+}
+
+.fd-times {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fd-time {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 44px;
+  justify-content: center;
+  border: 1px solid var(--fd-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fd-cream);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.fd-time:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.fd-full {
+  font-size: 0.65rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.fd-ticket,
+.fd-confirmed {
+  margin-top: 22px;
+  padding: 18px 16px;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  text-align: center;
+}
+
+.fd-ticket p,
+.fd-confirmed p {
+  margin: 0;
+}
+
+.fd-ticket-party {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.05rem;
+}
+
+.fd-ticket-when {
+  margin-top: 4px !important;
+  font-size: 0.9rem;
+  color: var(--fd-soft);
+}
+
+.fd-notes-label {
+  display: block;
+  margin: 16px 0 6px;
+  font-size: 0.8rem;
+  color: var(--fd-soft);
+}
+
+.fd-ticket input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 1rem;
+  border: 1px solid var(--fd-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fd-cream);
+}
+
+.fd-ticket input::placeholder {
+  color: var(--fd-soft);
+  opacity: 0.7;
+}
+
+.fd-reserve {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 14px;
+  border: none;
+  border-radius: 8px;
+  background: var(--gold);
+  color: var(--fd-bg);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.fd-confirmed .fd-label {
+  margin-top: 0;
+}
+
+.fd-confirmed-name {
+  font-family: var(--serif);
+  font-size: 1.3rem;
+}
+
+.fd-confirmed-date {
+  margin-top: 14px !important;
+  font-size: 0.95rem;
+}
+
+.fd-confirmed-time {
+  font-family: var(--serif);
+  font-size: 1.8rem;
+}
+
+.fd-welcome {
+  margin-top: 16px !important;
+  padding-top: 14px;
+  border-top: 1px solid var(--fd-line);
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--fd-soft);
+}
+
+.fine-dining .link-button {
+  margin-top: 12px;
+  color: var(--gold);
+}
+
+.fine-dining .link-button.danger {
+  color: #e8a09a;
+}
+
+.fd-yours {
+  margin-top: 28px;
+}
+
+.fd-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fd-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 12px 4px;
+  border-top: 1px solid #3d4630;
+  font-size: 0.95rem;
+}
+
+.fd-list > li strong {
+  font-weight: 400;
+}
+
+.fd-list .order-status {
+  color: var(--fd-soft);
+}
+
+.fine-dining .errors,
+.fine-dining .load-error {
+  color: #f0b4ad;
+  text-align: center;
+}
+
+.dress-code {
+  margin-top: 12px;
+}
+
+.dress-code label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.dress-code input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+/* Menu sections as dropdowns: each is one tappable row (name, how many items or how many in your order, and an arrow)
+   that opens to show its items. */
+.menu-category.dropdown {
+  border-bottom: 1px solid var(--border);
+}
+
+.menu-category.dropdown h3 {
+  margin: 0;
+}
+
+.menu-section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 2px;
+  border: none;
+  background: transparent;
+  color: var(--green);
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-section-toggle > span:first-child {
+  flex: 1;
+}
+
+.menu-section-summary {
+  font-family: Lato, system-ui, sans-serif;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.menu-category.dropdown.open .menu-section-summary {
+  color: var(--green);
+}
+
+.menu-section-chevron {
+  display: inline-block; /* so it can turn */
+  font-family: Lato, system-ui, sans-serif;
+  font-size: 1.4rem;
+  color: var(--gold);
+  transition: transform 0.15s ease;
+}
+
+.menu-category.dropdown.open .menu-section-chevron {
+  transform: rotate(90deg);
+}
+
+.menu-category.dropdown .menu-list > li:last-child {
+  border-bottom: none;
+}
+
+/* Your clubs and other clubs on the first page, and a club that isn't on Club in One yet. */
+.club-picker-panel section + section {
+  margin-top: 22px;
+}
+
+.club-not-yet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.club-back {
+  margin-top: 8px;
+  background: none;
+  border: none;
+  color: #e2c995;
+  text-decoration: underline;
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+/* On the not-yet page, the club's monogram sits in the flow (the default one tucks up into a sign-in photo). */
+.club-not-yet .crest-monogram {
+  width: 72px;
+  height: 72px;
+  margin: 18px 0 0;
+}
+
+.club-not-yet .crest-monogram .crest-letter {
+  font-size: 1.8rem;
+}
+
+/* Tee times: day chips, then a grid of times; taken and blocked times are greyed out with a note. */
+.tee-label {
+  margin: 16px 0 8px;
+  font-size: 1rem;
+}
+
+.tee-days {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.tee-days button,
+.tee-times button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tee-days button.active,
+.tee-times button.active {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
+.tee-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.tee-times button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+}
+
+.tee-times button:disabled {
+  background: var(--background);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.tee-time-note {
+  font-size: 0.75rem;
+  white-space: normal;
+  text-align: center;
+}
+
+.tee-group {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.tee-partners h4 {
+  margin: 8px 0 4px;
+}
+
+.tee-players {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.tee-players li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.tee-guest-row {
+  display: flex;
+  gap: 8px;
+}
+
+.tee-guest-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.tee-guest-row button {
+  flex: none;
+}
+
+.tee-caddie-choice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 16px 0 8px;
+}
+
+.tee-group > .primary {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.tee-booked-when {
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  margin: 4px 0;
+}
+
+.tee-sheet-rows > li.taken {
+  background: var(--green-light);
+}
+
+.tee-sheet-time {
+  min-width: 80px;
+}
+
+.tee-sheet-who {
+  flex: 1;
+}
+
+.tee-sheet select {
+  margin-bottom: 8px;
+}

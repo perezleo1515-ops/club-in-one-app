@@ -1,0 +1,39 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+.firebase/
+xcuserdata/
+DerivedData/
+__pycache__/
+.venv/
+
+# Caddie photos are pictures of real people, so they stay out of GitHub.
+public/caddie-photos/*
+!public/caddie-photos/.gitkeep
+
+# Firebase emulator logs
+firestore-debug.log
+
+# Browser test results
+test-results/
+playwright-report/
+
+# Mutation check output
+.stryker-tmp/
+reports/
+
+# Kept out of git for now
+.env*
+!.env.example
+!.env.emulator
